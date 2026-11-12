@@ -146,13 +146,15 @@ class ParserState:
         """
         if self.option_line_parsed:
             return
-        toks = line.lower()[1:].strip().split()
+        toks = line.lower()[1:].partition("!")[0].split()
         # fill the option line with the missing defaults
         toks.extend(["ghz", "s", "ma", "r", "50"][len(toks) :])
         self.frequency_unit = toks[0]
         self.parameter = toks[1]
         self.format = toks[2]
-        self.resistance = complex(toks[4])
+        # Version 1.1 allows one reference resistance per port
+        resistance = [complex(t) for t in toks[4:]]
+        self.resistance = resistance[0] if len(resistance) == 1 else resistance
         err_msg = ""
         if self.frequency_unit not in ["hz", "khz", "mhz", "ghz"]:
             err_msg = f"ERROR: illegal frequency_unit {self.frequency_unit}\n"
@@ -488,7 +490,7 @@ class Touchstone:
         self._parse_dict_v2: dict[str, Callable[[str], None]] = {
             "[number of ports]": lambda x: setattr(state, "rank", int(x.split()[3])),
             "[reference]": lambda x: setattr(
-                state, "resistance", self._parse_n_floats(line=x, fid=fid, n=state.rank, before_comment=True)
+                self, "reference", self._parse_n_floats(line=x, fid=fid, n=state.rank, before_comment=True)
             ),
             "[number of frequencies]": lambda x: setattr(self, "frequency_nb", int(x.split()[3])),
             "[matrix format]": lambda x: setattr(state, "matrix_format", x.split()[2].lower()),
@@ -599,7 +601,7 @@ class Touchstone:
         elif self.reference is None:
             self.z0 = np.broadcast_to(self.resistance, (len(state.f), state.rank)).copy()
         else:
-            self.z0 = np.empty((len(state.f), state.rank), dtype=complex).fill(self.reference)
+            self.z0 = np.broadcast_to(self.reference, (len(state.f), state.rank)).copy()
 
         self.f = np.array(state.f)
         if not len(self.f):

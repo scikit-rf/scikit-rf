@@ -209,6 +209,7 @@ from numpy import gradient, ndarray, shape
 from numpy.linalg import inv as npy_inv
 
 from . import __version__
+from . import constants as _constants
 from . import mathFunctions as mf
 from . import plotting as rfplt
 from .constants import (
@@ -375,8 +376,8 @@ class Network:
     """
 
     # CONSTRUCTOR
-    def __init__(self, file: str = None, name: str = None, params: dict = None,
-                 comments: str = None, f_unit: FrequencyUnitT | None = None,
+    def __init__(self, file: str | None = None, name: str | None = None, params: dict | None = None,
+                 comments: str | None = None, f_unit: FrequencyUnitT | None = None,
                  s_def: SdefT | None = None, **kwargs) -> None:
         r"""
         Network constructor.
@@ -399,6 +400,11 @@ class Network:
             Dictionary of parameters associated with the Network
         comments : str, optional
             Comments associated with the Network
+        f_unit : str, optional
+            Frequency unit for the resulting network, overriding
+            :data:`~skrf.constants.FREQ_UNIT_DEFAULT`. For raw frequency
+            values passed as `f`, this also specifies the input unit
+            (Hz if omitted). File values are always read using their file unit.
         s_def : str -> s_def :  can be: 'power', 'pseudo' or 'traveling'
             Scattering parameter definition : 'power' for power-waves definition,
             'pseudo' for pseudo-waves definition.
@@ -536,13 +542,19 @@ class Network:
 
 
         if "f" in kwargs.keys():
-            if f_unit is None:
-                f_unit = "hz"
-            kwargs["frequency"] = Frequency.from_f(kwargs.pop("f"), unit=f_unit)
+            input_unit = "Hz" if f_unit is None else f_unit
+            kwargs["frequency"] = Frequency.from_f(kwargs.pop("f"), unit=input_unit)
 
         for attr in list(PRIMARY_PROPERTIES) + ['frequency', 'noise', 'noise_freq']:
             if attr in kwargs:
                 self.__setattr__(attr, kwargs[attr])
+
+        display_unit = f_unit if f_unit is not None else _constants.FREQ_UNIT_DEFAULT
+        if display_unit is not None:
+            self.frequency.unit = display_unit
+            if self.noise_freq is not None:
+                self.noise_freq = self.noise_freq.copy()
+                self.noise_freq.unit = display_unit
 
         # Assign port_names after S-parameters so that the number of ports can
         # be checked.
@@ -2064,11 +2076,10 @@ class Network:
         gd = self.s * 0  # quick way to make a new array of correct shape
 
         phi = self.s_rad_unwrap
-        dw = self.frequency.dw
+        w = self.frequency.w
 
         for m, n in self.port_tuples:
-            dphi = gradient(phi[:, m, n])
-            gd[:, m, n] = -dphi / dw
+            gd[:, m, n] = -gradient(phi[:, m, n], w)
 
         return gd
 
@@ -2519,7 +2530,7 @@ class Network:
         # able to check that there is a name for every port
         self.port_names = touchstoneFile.port_names
         self.frequency = Frequency.from_f(f, unit='hz')
-        self.frequency.unit = touchstoneFile.frequency_unit
+        self.frequency.unit = _constants.FREQ_UNIT_DEFAULT or touchstoneFile.frequency_unit
 
         self.gamma = touchstoneFile.gamma
         self.z0 = touchstoneFile.z0
@@ -2540,11 +2551,15 @@ class Network:
                 rn = touchstoneFile.noise[:, 4]
 
             gamma_opt = gamma_opt_mag * np.exp(1j * gamma_opt_angle)
+            if touchstoneFile.reference is not None:
+                # Noise Gammaopt uses option-line R, not the [Reference] impedances.
+                z_opt = touchstoneFile.resistance * (1 + gamma_opt) / (1 - gamma_opt)
+                gamma_opt = (z_opt - self.z0[0, 0]) / (z_opt + self.z0[0, 0])
 
             # use the voltage/current correlation matrix; this works nicely with
             # cascading networks
             self.noise_freq = Frequency.from_f(noise_freq, unit='hz')
-            self.noise_freq.unit = touchstoneFile.frequency_unit
+            self.noise_freq.unit = _constants.FREQ_UNIT_DEFAULT or touchstoneFile.frequency_unit
             self.set_noise_a(self.noise_freq, nfmin_db, gamma_opt, rn)
 
         if self.name is None:
@@ -2603,11 +2618,11 @@ class Network:
         ntwk = Network(fileobj)
         return ntwk
 
-    def write_touchstone(self, filename: str | Path = None, dir: str | Path = None,
+    def write_touchstone(self, filename: str | Path | None = None, dir: str | Path | None = None,
                          write_z0: bool = False, skrf_comment: bool = True,
-                         return_string: bool = False, to_archive: bool = None,
+                         return_string: bool = False, to_archive: bool | None = None,
                          form: SparamFormatT = 'ri', format_spec_A: str = '{}', format_spec_B: str = '{}',
-                         format_spec_freq: str = '{}', r_ref: float = None,
+                         format_spec_freq: str = '{}', r_ref: float | None = None,
                          format_spec_nf_freq: str = '{}', format_spec_nf_min: str = '{}',
                          format_spec_g_opt_mag: str = '{}', format_spec_g_opt_phase: str = '{}',
                          format_spec_rn: str = '{}', write_noise: bool = True,
@@ -3067,7 +3082,7 @@ class Network:
         from .io.general import network_2_spreadsheet
         network_2_spreadsheet(self, *args, **kwargs)
 
-    def to_dataframe(self, attrs: list[str] =None,
+    def to_dataframe(self, attrs: list[str] | None = None,
             ports: list[tuple[int, int]] = None, port_sep: str | None = None):
         """
         Convert attributes of a Network to a pandas DataFrame.
@@ -3900,7 +3915,7 @@ class Network:
         return connect(self, port, l, 0)
 
     def windowed(self, window: str | float | tuple[str, float] | Callable =('kaiser', 6),
-            normalize: bool = True, center_to_dc: bool = None) -> Network:
+            normalize: bool = True, center_to_dc: bool | None = None) -> Network:
         """
         Return a windowed version of s-matrix. Used in time-domain analysis.
 
@@ -4173,7 +4188,7 @@ class Network:
         return s_error(ntwkA=self, ntwkB=ntwk, error_function=error_function)
 
     # generalized mixed mode transformations
-    def se2gmm(self, p: int, z0_mm: np.ndarray = None, s_def : str = None) -> None:
+    def se2gmm(self, p: int, z0_mm: np.ndarray = None, s_def : str | None = None) -> None:
         """
         Transform network from single ended parameters to generalized mixed mode parameters [#]_.
 
@@ -4331,7 +4346,7 @@ class Network:
         self.s = mf.rsolve(B, A)
         self.z0 = z0_mm
 
-    def gmm2se(self, p: int, z0_se: NumberLike = None, s_def : str = None) -> None:
+    def gmm2se(self, p: int, z0_se: NumberLike = None, s_def : str | None = None) -> None:
         """
         Transform network from generalized mixed mode parameters [#]_ to single ended parameters.
 
