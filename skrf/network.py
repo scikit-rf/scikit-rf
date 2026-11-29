@@ -6155,6 +6155,10 @@ def cascade_list(l: Sequence[Network]) -> Network:
     out : 2-port Network
         the results of cascading all networks in the list `l`
 
+    See Also
+    --------
+    cascade : cascade two Networks
+    cascade_2port_s : direct 2-port cascading fast path (Redheffer star product)
     """
     if not isinstance(l, Sequence):
         l = list(l)
@@ -6942,6 +6946,8 @@ def cascade_2port_s(A: np.ndarray, B: np.ndarray) -> np.ndarray:
     Computes the scattering parameters of cascading port 1 of 2-port network `A`
     to port 0 of 2-port network `B`.
 
+    This is the Redheffer star product for 2-port scattering parameter matrices [1]_ [2]_.
+
     Parameters
     ----------
     A : np.ndarray
@@ -6953,6 +6959,17 @@ def cascade_2port_s(A: np.ndarray, B: np.ndarray) -> np.ndarray:
     -------
     C : np.ndarray
         Cascaded S-parameter matrix of shape (..., 2, 2)
+
+    See Also
+    --------
+    connect_s : general n-port S-parameter connection
+    cascade_list : cascade a sequence of Networks
+
+    References
+    ----------
+    .. [1] R. M. Redheffer, "Inequalities for a matrix Riccati equation,"
+       Journal of Mathematics and Mechanics, vol. 8, no. 3, pp. 349-377, 1959.
+    .. [2] https://en.wikipedia.org/wiki/Redheffer_star_product
     """
     a11, a12, a21, a22 = A[..., 0, 0], A[..., 0, 1], A[..., 1, 0], A[..., 1, 1]
     b11, b12, b21, b22 = B[..., 0, 0], B[..., 0, 1], B[..., 1, 0], B[..., 1, 1]
@@ -7002,7 +7019,7 @@ def connect_s(A: np.ndarray, k: int, B: np.ndarray, l: int, num: int = 1) -> np.
 
     See Also
     --------
-    cascade_2port_s : direct 2-port cascading fast path.
+    cascade_2port_s : direct 2-port cascading fast path (Redheffer star product).
     connect : operates on :class:`Network` types
     innerconnect_s : function which implements the connection algorithm
     innerconnect_s_lstsq : actual S-parameter connection algorithm using lstsq.
