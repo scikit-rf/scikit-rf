@@ -8,7 +8,6 @@ from scipy.constants import c, pi
 
 import skrf as rf
 from skrf.calibration.deembedding import (
-    _MIXED_MODE_TV,
     IEEEP370_FD_QM,
     IEEEP370_TD_QM,
     AdmittanceCancel,
@@ -23,12 +22,6 @@ from skrf.calibration.deembedding import (
     ShortOpen,
     SplitPi,
     SplitTee,
-    _abcd_2nport,
-    _eig_modal_transform,
-    _modal2se,
-    _modal_references,
-    _modal_xi,
-    _se2modal,
 )
 from skrf.media import MLine
 from skrf.network import concat_ports
@@ -641,7 +634,8 @@ def _mtl(freq, tv, eps_eff, alpha, zc, length, z0=50):
     gamma = np.stack([alpha[k] * np.sqrt(f / 1e9) + 1j * 2 * pi * f * np.sqrt(eps_eff[k]) / c for k in range(n)],
                      axis=1)
     s_m = _modal_line_s(gamma, zc, length, zc)
-    return rf.Network(frequency=freq, s=_modal2se(s_m, _modal_xi(tv, z0, zc)), z0=z0)
+    xi = Modal_NZC_2xThru._modal_xi(tv, z0, zc)
+    return rf.Network(frequency=freq, s=Modal_NZC_2xThru._modal2se(s_m, xi), z0=z0)
 
 
 _MTL_FREQ = rf.Frequency(10, 10000, 1000, 'MHz')
@@ -668,7 +662,7 @@ def _coupled_case(n_lines=3, mismatch=1.0, tv_slope=0.0, launch=None, freq=None)
     slope = tv_slope * np.roll(np.eye(n_lines), 1, axis=0)
     ramp = (f / f[-1])[:, None, None]
     tv = tv0[None] + ramp * slope[None]
-    zc = _modal_references(tv, 50.0) * mismatch
+    zc = Modal_NZC_2xThru._modal_references(tv, 50.0) * mismatch
     line = _mtl(freq, tv, _MTL_EPS[n_lines], _MTL_ALPHA[n_lines], zc, 0.025)
     if launch is None:
         fix = line
@@ -681,7 +675,7 @@ def _coupled_case(n_lines=3, mismatch=1.0, tv_slope=0.0, launch=None, freq=None)
         fix = concat_ports([leg, m50.thru()], port_order='second') ** line
     tv_dut = tv0[None] + 0.3 * np.eye(n_lines)[None] + ramp * slope[None]
     dut = _mtl(freq, tv_dut, [e * 1.05 for e in _MTL_EPS[n_lines]], [0.3] * n_lines,
-               _modal_references(tv_dut, 50.0) * 0.9, 0.01)
+               Modal_NZC_2xThru._modal_references(tv_dut, 50.0) * 0.9, 0.01)
     s2x = fix ** fix.flipped()
     fdf = fix ** dut ** fix.flipped()
     return {'n': n_lines, 'tv': tv, 'fix': fix, 'dut': dut, 's2x': s2x, 'fdf': fdf}
@@ -747,8 +741,8 @@ class TestModalNZC2xThru:
         """The modal transform with the differential/common transform is Network.se2gmm."""
         # not symmetric between the lines, to be generic
         fix = _coupled_case(n_lines=2, mismatch=1.15, launch='skew')['fix']
-        tv = np.broadcast_to(_MIXED_MODE_TV, (fix.frequency.npoints, 2, 2))
-        s_modal = _se2modal(fix.s, _modal_xi(tv, 50.0, [100.0, 25.0]))
+        tv = np.broadcast_to(Modal_NZC_2xThru._MIXED_MODE_TV, (fix.frequency.npoints, 2, 2))
+        s_modal = Modal_NZC_2xThru._se2modal(fix.s, Modal_NZC_2xThru._modal_xi(tv, 50.0, [100.0, 25.0]))
         ref = fix.copy()
         ref.se2gmm(p=2)
         # se2gmm order: dd_left, dd_right, cc_left, cc_right. modal order: d_left, c_left, d_right, c_right
@@ -758,25 +752,26 @@ class TestModalNZC2xThru:
     def test_modal_transform_round_trip(self):
         """modal -> terminal returns the input, also for N = 3 with a non-orthogonal frequency dependent transform."""
         case = _coupled_case(n_lines=3, tv_slope=0.05)
-        z_modal = _modal_references(case['tv'], 50.0)
-        xi = _modal_xi(case['tv'], 50.0, z_modal)
-        s_modal = _se2modal(case['fdf'].s, xi)
-        np.testing.assert_allclose(_modal2se(s_modal, xi), case['fdf'].s, atol=1e-12)
+        z_modal = Modal_NZC_2xThru._modal_references(case['tv'], 50.0)
+        xi = Modal_NZC_2xThru._modal_xi(case['tv'], 50.0, z_modal)
+        s_modal = Modal_NZC_2xThru._se2modal(case['fdf'].s, xi)
+        np.testing.assert_allclose(Modal_NZC_2xThru._modal2se(s_modal, xi), case['fdf'].s, atol=1e-12)
 
     def test_abcd_2nport(self):
         """N = 1 equals s2a, and ABCD matrices of cascaded N = 3 line networks multiply."""
         freq = _MTL_FREQ
         tl = rf.media.DefinedGammaZ0(freq, z0_port=50, z0=60, gamma=1j * 2 * pi * freq.f / c * 2).line(0.03, 'm')
-        np.testing.assert_allclose(_abcd_2nport(tl.s, 50.0), rf.network.s2a(tl.s, 50.0), atol=1e-12)
+        np.testing.assert_allclose(Modal_NZC_2xThru._abcd_2nport(tl.s, 50.0), rf.network.s2a(tl.s, 50.0), atol=1e-12)
         case = _coupled_case(n_lines=3, mismatch=1.15)
-        cascade = _abcd_2nport((case['fix'] ** case['dut']).s, 50.0)
-        product = _abcd_2nport(case['fix'].s, 50.0) @ _abcd_2nport(case['dut'].s, 50.0)
+        abcd = Modal_NZC_2xThru._abcd_2nport
+        cascade = abcd((case['fix'] ** case['dut']).s, 50.0)
+        product = abcd(case['fix'].s, 50.0) @ abcd(case['dut'].s, 50.0)
         np.testing.assert_allclose(cascade, product, rtol=1e-9, atol=1e-9)
 
     def test_modal_references(self):
         """The mixed-mode transform gives 2 * z0 for the differential and z0 / 2 for the common mode."""
-        tv = np.broadcast_to(_MIXED_MODE_TV, (5, 2, 2))
-        np.testing.assert_allclose(_modal_references(tv, 50.0), [100.0, 25.0])
+        tv = np.broadcast_to(Modal_NZC_2xThru._MIXED_MODE_TV, (5, 2, 2))
+        np.testing.assert_allclose(Modal_NZC_2xThru._modal_references(tv, 50.0), [100.0, 25.0])
 
     # --- synthetic builders ---------------------------------------------------------------------
 
@@ -791,8 +786,9 @@ class TestModalNZC2xThru:
         """Matched means matched in the modal basis, where the modal impedances are the references."""
         case = _coupled_case(n_lines=3)
         n = 3
-        z_modal = _modal_references(case['tv'], 50.0)
-        s_modal = _se2modal(case['fix'].s, _modal_xi(case['tv'], 50.0, z_modal))
+        z_modal = Modal_NZC_2xThru._modal_references(case['tv'], 50.0)
+        xi = Modal_NZC_2xThru._modal_xi(case['tv'], 50.0, z_modal)
+        s_modal = Modal_NZC_2xThru._se2modal(case['fix'].s, xi)
         assert np.abs(s_modal[:, :n, :n]).max() < 1e-12
         assert np.abs(s_modal[:, n:, n:]).max() < 1e-12
         through = s_modal[:, np.arange(n), n + np.arange(n)]
@@ -807,7 +803,7 @@ class TestModalNZC2xThru:
     def test_eig_transform_tracks_the_modes(self):
         """Per-frequency eigenvectors are continuous and equal to the true modes, slowest mode first."""
         case = _coupled_case(n_lines=3, tv_slope=0.05)
-        tv, info = _eig_modal_transform(case['s2x'], 50.0, 'freq')
+        tv, info = Modal_NZC_2xThru._eig_modal_transform(case['s2x'], 50.0, 'freq')
         true = case['tv'] / np.linalg.norm(case['tv'], axis=1, keepdims=True)
         overlap = np.abs(np.einsum('fik,fil->fkl', true.conj(), tv))
         np.testing.assert_allclose(overlap.max(axis=1), 1.0, atol=1e-6)
@@ -819,16 +815,16 @@ class TestModalNZC2xThru:
         assert match[0, 0] == 2
         assert np.all(np.abs(np.einsum('fik,fik->fk', tv, tv).imag) < 1e-12)
         # one transform for all the frequencies
-        tv_const, _ = _eig_modal_transform(case['s2x'], 50.0, 'const')
+        tv_const, _ = Modal_NZC_2xThru._eig_modal_transform(case['s2x'], 50.0, 'const')
         assert np.all(tv_const == tv_const[0])
         assert info['eig_gap'].min() > 0
 
     def test_eig_transform_rejects_bad_options(self):
         s2x = _coupled_case(n_lines=2)['s2x']
         with pytest.raises(ValueError, match='mode must be'):
-            _eig_modal_transform(s2x, 50.0, 'fixed')
+            Modal_NZC_2xThru._eig_modal_transform(s2x, 50.0, 'fixed')
         with pytest.raises(ValueError, match='eig_scaling'):
-            _eig_modal_transform(s2x, 50.0, 'freq', 'volts')
+            Modal_NZC_2xThru._eig_modal_transform(s2x, 50.0, 'freq', 'volts')
 
     # --- reduction to the mixed-mode class --------------------------------------------------------
 
@@ -917,7 +913,7 @@ class TestModalNZC2xThru:
         """Modes with equal propagation constants cannot be found from the 2x-thru, but a given transform works."""
         freq = _MTL_FREQ
         tv = _MTL_TV0[3]
-        zc = _modal_references(np.broadcast_to(tv, (freq.npoints, 3, 3)), 50.0)
+        zc = Modal_NZC_2xThru._modal_references(np.broadcast_to(tv, (freq.npoints, 3, 3)), 50.0)
         fix = _mtl(freq, tv, [3.5] * 3, [0.6] * 3, zc, 0.025)
         dut = _mtl(freq, tv + 0.3 * np.eye(3), [3.5] * 3, [0.6] * 3, zc * 0.9, 0.01)
         dm = Modal_NZC_2xThru(dummy_2xthru=fix ** fix.flipped(), modal_transform=tv)
@@ -927,7 +923,7 @@ class TestModalNZC2xThru:
         """The eigenvector options warn when the modes cannot be told apart."""
         freq = _MTL_FREQ
         tv = _MTL_TV0[3]
-        zc = _modal_references(np.broadcast_to(tv, (freq.npoints, 3, 3)), 50.0)
+        zc = Modal_NZC_2xThru._modal_references(np.broadcast_to(tv, (freq.npoints, 3, 3)), 50.0)
         fix = _mtl(freq, tv, [3.5] * 3, [0.6] * 3, zc, 0.025)
         _, messages = _warning_messages(Modal_NZC_2xThru, fix ** fix.flipped(), modal_transform='eig_const')
         assert any(m.startswith('Modal 2x-thru:') and 'nearly equal eigenvalues' in m for m in messages)
@@ -1033,7 +1029,8 @@ class TestModalNZC2xThru:
         """FIX-2 is not the mirror image of FIX-1: the A and D blocks of the ABCD matrix tell."""
         case = _coupled_case(n_lines=3)
         tv = case['tv']
-        other = _mtl(_MTL_FREQ, tv, _MTL_EPS[3], _MTL_ALPHA[3], _modal_references(tv, 50.0) * 1.05, 0.025)
+        zc = Modal_NZC_2xThru._modal_references(tv, 50.0) * 1.05
+        other = _mtl(_MTL_FREQ, tv, _MTL_EPS[3], _MTL_ALPHA[3], zc, 0.025)
         dm, messages = _warning_messages(Modal_NZC_2xThru, case['fix'] ** other.flipped(), modal_transform='eig_const')
         assert any(m.startswith('Modal 2x-thru:') and 'mirror image' in m for m in messages)
         assert dm.mirror_asymmetry > Modal_NZC_2xThru.mirror_asymmetry_limit
@@ -1111,7 +1108,7 @@ class TestModalNZC2xThru:
     def test_modal_z0_and_debug_outputs(self):
         case = _coupled_case(n_lines=3)
         dm = Modal_NZC_2xThru(dummy_2xthru=case['s2x'], modal_transform=case['tv'])
-        np.testing.assert_allclose(dm.z_modal, _modal_references(case['tv'], 50.0))
+        np.testing.assert_allclose(dm.z_modal, Modal_NZC_2xThru._modal_references(case['tv'], 50.0))
         assert dm.tv.shape == (1000, 3, 3)
         assert len(dm.x_end) == len(dm.z_x) == 3
         assert dm.modal_2xthru.nports == 6

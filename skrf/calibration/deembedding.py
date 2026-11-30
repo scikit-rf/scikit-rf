@@ -4919,257 +4919,6 @@ class IEEEP370_MM_ZC_2xThru(IEEEP370):
 # Modal 2x-thru de-embedding of N coupled lines (extension outside IEEE 370)
 # ---------------------------------------------------------------------------
 
-# Modal transform of a differential pair, columns are (differential, common) modes:
-# V1 = Vd / 2 + Vc, V2 = -Vd / 2 + Vc. It gives the same S-parameters as `Network.se2gmm(p=2)`.
-_MIXED_MODE_TV = np.array([[0.5, 1.0], [-0.5, 1.0]])
-
-
-def _modal_xi(tv: ndarray, z0: float, z_modal: ndarray) -> tuple[ndarray, ndarray, ndarray, ndarray]:
-    r"""
-    Matrices of the S-parameter change of basis between terminal and modal waves.
-
-    The terminal voltages and currents of N lines are written as
-    :math:`V = T_v V_m` and :math:`I = T_i I_m` with :math:`T_i = T_v^{-T}`, which
-    conserves power and preserves reciprocity. Modal waves are defined with the
-    real modal reference impedances `z_modal`. The returned matrices follow the
-    convention of :meth:`skrf.network.Network.se2gmm`, that is
-    :math:`S_m = (X_{21} + X_{22} S)(X_{11} + X_{12} S)^{-1}`.
-
-    Parameters
-    ----------
-    tv : :class:`numpy.ndarray`, shape (F, N, N)
-        Modal transform, one mode per column.
-    z0 : float
-        Real terminal reference impedance of the 2N ports.
-    z_modal : :class:`numpy.ndarray`, shape (N,)
-        Real modal reference impedance of every mode.
-
-    Returns
-    -------
-    X11, X12, X21, X22 : :class:`numpy.ndarray`, shape (F, 2N, 2N)
-        The same N x N block acts on the ports of the left side and of the right side.
-    """
-    tv = np.asarray(tv, dtype=complex)
-    z_modal = np.asarray(z_modal, dtype=float)
-    n_f, n, _ = tv.shape
-    sqrt_z0 = np.sqrt(z0)
-    u = np.linalg.inv(tv) * sqrt_z0
-    w = z_modal[None, :, None] * np.swapaxes(tv, 1, 2) / sqrt_z0
-    dm = 1.0 / (2.0 * np.sqrt(z_modal))[None, :, None]
-    p = dm * (u + w)
-    m = dm * (u - w)
-    x_p = np.zeros((n_f, 2 * n, 2 * n), dtype=complex)
-    x_m = np.zeros_like(x_p)
-    x_p[:, :n, :n] = p
-    x_p[:, n:, n:] = p
-    x_m[:, :n, :n] = m
-    x_m[:, n:, n:] = m
-    return x_p, x_m, x_m, x_p
-
-
-def _se2modal(s: ndarray, xi: tuple[ndarray, ndarray, ndarray, ndarray]) -> ndarray:
-    """
-    Terminal S-parameters to modal S-parameters, see :func:`_modal_xi`.
-    """
-    x11, x12, x21, x22 = xi
-    a = x21 + x22 @ s
-    b = x11 + x12 @ s
-    return mf.rsolve(b, a)
-
-
-def _modal2se(s_m: ndarray, xi: tuple[ndarray, ndarray, ndarray, ndarray]) -> ndarray:
-    """
-    Modal S-parameters to terminal S-parameters, see :func:`_modal_xi`.
-    """
-    x11, x12, x21, x22 = xi
-    return np.linalg.solve(x22 - s_m @ x12, s_m @ x11 - x21)
-
-
-def _abcd_2nport(s: ndarray, z0: float) -> ndarray:
-    """
-    ABCD matrix of a 2N-port in 'second' port order, [V1; I1] = ABCD [V2; -I2].
-
-    :func:`skrf.network.s2a` handles two-ports only. Here the scattering transfer
-    matrix of :func:`skrf.network.s2t`, [b1; a1] = T [a2; b2], is converted with
-    a real, scalar reference impedance `z0`.
-
-    Parameters
-    ----------
-    s : :class:`numpy.ndarray`, shape (F, 2N, 2N)
-    z0 : float
-        Real reference impedance of all the ports.
-
-    Returns
-    -------
-    abcd : :class:`numpy.ndarray`, shape (F, 2N, 2N)
-        N x N blocks [[A, B], [C, D]].
-    """
-    n = s.shape[1] // 2
-    eye = np.eye(n)
-    sqrt_z0 = np.sqrt(z0)
-    k = np.block([[sqrt_z0 * eye, sqrt_z0 * eye], [-eye / sqrt_z0, eye / sqrt_z0]])
-    return k @ s2t(s) @ np.linalg.inv(k)
-
-
-def _eig_gap(lam: ndarray) -> ndarray:
-    """
-    Relative spacing of the eigenvalues, shape (F,).
-
-    For each pair of eigenvalues, ``|l_i - l_j| / max(|l_i|, |l_j|)``; the result
-    is the smallest over all the pairs. It is ``inf`` when there is a single mode.
-    """
-    n_f, n = lam.shape
-    gap = np.full(n_f, np.inf)
-    for i in range(n):
-        for j in range(i + 1, n):
-            scale = np.maximum(np.maximum(np.abs(lam[:, i]), np.abs(lam[:, j])), 1e-30)
-            gap = np.minimum(gap, np.abs(lam[:, i] - lam[:, j]) / scale)
-    return gap
-
-
-def _track_modes(vec: ndarray, lam: ndarray, start: int) -> tuple[ndarray, ndarray]:
-    """
-    Make eigenvectors continuous over frequency (in place).
-
-    Starting at index `start`, where the modes are the best separated, and going
-    outward in both directions, the columns of every frequency are matched to the
-    previous one with a linear assignment on the overlap magnitudes, then their sign
-    is chosen so that the overlap is positive. The loop is sequential by nature.
-    """
-    n_f = vec.shape[0]
-    for indices in (range(start + 1, n_f), range(start - 1, -1, -1)):
-        prev = start
-        for i in indices:
-            cost = -np.abs(vec[prev].conj().T @ vec[i])
-            from scipy.optimize import linear_sum_assignment
-
-            _, col = linear_sum_assignment(cost)
-            vec[i] = vec[i][:, col]
-            lam[i] = lam[i][col]
-            sign = np.sign(np.real(np.einsum('ik,ik->k', vec[prev].conj(), vec[i])))
-            sign[sign == 0] = 1.0
-            vec[i] = vec[i] * sign
-            prev = i
-    return vec, lam
-
-
-def _transform_ripple(vec: ndarray, f: ndarray, deg: int = 3) -> float:
-    """
-    Largest deviation of the modal vectors from a low-order polynomial of frequency.
-
-    The real and imaginary parts of every entry of `vec` (shape (F, N, N)) are fitted
-    with a polynomial of degree `deg` in `f`. The result is about 1e-8 for a uniform
-    coupled line and several 1e-2 or more for fixtures that are not line-like.
-    """
-    if len(f) < 2 * (deg + 2):
-        return 0.0
-    x = f / f[-1]
-    data = vec.reshape(len(f), -1)
-    data = np.concatenate([data.real, data.imag], axis=1)
-    vander = np.vander(x, deg + 1)
-    coef = np.linalg.lstsq(vander, data, rcond=None)[0]
-    return float(np.max(np.abs(data - vander @ coef)))
-
-
-def _eig_modal_transform(s2x: Network, z0: float, mode: str = 'const',
-                         eig_scaling: str = 'unit') -> tuple[ndarray, dict]:
-    r"""
-    Estimate the modal transform of a mirror-symmetric 2N-port 2x-thru.
-
-    For a reciprocal fixture-fixture network that is the mirror image of
-    itself, the A block of its ABCD matrix is :math:`A = T_v \cosh(\gamma \ell) T_v^{-1}`
-    when it behaves as N uniform coupled lines, so the columns of :math:`T_v` are
-    the eigenvectors of A.
-
-    Parameters
-    ----------
-    s2x : :class:`~skrf.network.Network`
-        2x-thru, 2N-port, 'second' port order.
-    z0 : float
-        Real reference impedance of the 2x-thru.
-    mode : {'const', 'freq'}
-        'freq' returns the eigenvectors of every frequency point, after tracking them
-        over frequency. 'const' returns a single transform, the average of the real
-        part of the eigenvectors weighted by the relative eigenvalue spacing, which
-        is much less sensitive to noise.
-    eig_scaling : {'unit', 'image'}
-        Column scaling of the 'freq' transform. 'unit': unit norm, with
-        :math:`v^T v` real and positive. 'image': scaled so that the modal image
-        impedance is constant.
-
-    Returns
-    -------
-    tv : :class:`numpy.ndarray`, shape (F, N, N)
-        Modal transform, one mode per column.
-    info : dict
-        'eigenvalues' (F, N), 'eig_gap' (F,), 'mode_order' (N,), 'ripple' (float).
-        A DC point, if any, is excluded from the estimation and takes the values of the
-        first other frequency.
-    """
-    if mode not in ('const', 'freq'):
-        raise ValueError(f"mode must be 'const' or 'freq', not {mode!r}.")
-    if eig_scaling not in ('unit', 'image'):
-        raise ValueError(f"eig_scaling must be 'unit' or 'image', not {eig_scaling!r}.")
-    f = s2x.f
-    s = s2x.s
-    n = s.shape[1] // 2
-    valid = np.flatnonzero(f > 0)
-    if len(valid) == 0:
-        raise ValueError('The 2x-thru has no frequency point above DC.')
-
-    abcd = _abcd_2nport(s[valid], z0)
-    lam, vec = np.linalg.eig(abcd[:, :n, :n])
-    vec = vec / np.linalg.norm(vec, axis=1, keepdims=True)
-    vec = vec * np.exp(-0.5j * np.angle(np.einsum('fik,fik->fk', vec, vec)))[:, None, :]
-    gap = _eig_gap(lam)
-    vec, lam = _track_modes(vec, lam, int(np.argmax(gap)))
-
-    # deterministic order: the slowest mode (smallest Re(cosh) at the lowest frequency) first
-    order = np.argsort(lam[0].real, kind='stable')
-    vec = vec[:, :, order]
-    lam = lam[:, order]
-    ripple = _transform_ripple(vec, f[valid])
-
-    if mode == 'const':
-        weight = np.where(np.isfinite(gap), gap, 1.0)
-        if not weight.sum() > 0:
-            weight = np.ones_like(weight)
-        const = np.einsum('f,fik->ik', weight / weight.sum(), vec.real)
-        const = const / np.linalg.norm(const, axis=0, keepdims=True)
-        vec = np.broadcast_to(const, vec.shape).astype(complex)
-    elif eig_scaling == 'image':
-        ti = np.linalg.inv(np.swapaxes(vec, 1, 2))
-        b_m = np.linalg.inv(vec) @ abcd[:, :n, n:] @ ti
-        c_m = np.linalg.inv(ti) @ abcd[:, n:, :n] @ vec
-        z_k = np.sqrt(np.diagonal(b_m, axis1=1, axis2=2) / np.diagonal(c_m, axis1=1, axis2=2))
-        z_k = np.where(z_k.real < 0, -z_k, z_k)
-        z_ref = np.median(np.abs(z_k), axis=0)
-        vec = vec * np.sqrt(z_k / z_ref)[:, None, :]
-
-    tv = np.empty((len(f), n, n), dtype=complex)
-    tv[:] = vec[0]
-    tv[valid] = vec
-    eigenvalues = np.empty((len(f), n), dtype=complex)
-    eigenvalues[:] = lam[0]
-    eigenvalues[valid] = lam
-    eig_gap = np.full(len(f), gap[0])
-    eig_gap[valid] = gap
-    info = {'eigenvalues': eigenvalues, 'eig_gap': eig_gap, 'mode_order': order, 'ripple': ripple}
-    return tv, info
-
-
-def _modal_references(tv: ndarray, z0: float) -> ndarray:
-    """
-    Real modal reference impedances that go with the modal transform `tv`.
-
-    For the mode k, ``z0 * median_f(norm(Ti[:, k]) / norm(Tv[:, k]))`` with ``Ti = Tv^-T``.
-    For the mixed-mode transform of a differential pair it gives exactly ``2 * z0``
-    (differential) and ``z0 / 2`` (common).
-    """
-    ti = np.linalg.inv(np.swapaxes(tv, 1, 2))
-    ratio = np.linalg.norm(ti, axis=1) / np.linalg.norm(tv, axis=1)
-    return z0 * np.median(ratio, axis=0)
-
 
 class Modal_NZC_2xThru(IEEEP370):
     r"""
@@ -5352,6 +5101,10 @@ class Modal_NZC_2xThru(IEEEP370):
     eig_gap_limit = 1e-4
 
     _TRANSFORMS = ('mixed', 'eig_const', 'eig')
+
+    # Modal transform of a differential pair, columns are (differential, common) modes:
+    # V1 = Vd / 2 + Vc, V2 = -Vd / 2 + Vc. It gives the same S-parameters as `Network.se2gmm(p=2)`.
+    _MIXED_MODE_TV = np.array([[0.5, 1.0], [-0.5, 1.0]])
 
     def __init__(self, dummy_2xthru: Network, name: str = None,
                  z0: float = 50, port_order: PortOrderT = 'second',
@@ -5588,7 +5341,7 @@ class Modal_NZC_2xThru(IEEEP370):
         """
         n_f = s2x.frequency.npoints
         if self.modal_transform == 'mixed':
-            return np.broadcast_to(_MIXED_MODE_TV, (n_f, 2, 2)).astype(complex), {}
+            return np.broadcast_to(self._MIXED_MODE_TV, (n_f, 2, 2)).astype(complex), {}
         if self.modal_transform == 'user':
             tv = self._tv_user
             if tv.shape[0] not in (1, n_f):
@@ -5596,7 +5349,7 @@ class Modal_NZC_2xThru(IEEEP370):
             return np.broadcast_to(tv, (n_f, self.n_lines, self.n_lines)).astype(complex), {}
         mode = 'freq' if self.modal_transform == 'eig' else 'const'
         try:
-            return _eig_modal_transform(s2x, self.z0, mode, self.eig_scaling)
+            return self._eig_modal_transform(s2x, self.z0, mode, self.eig_scaling)
         except np.linalg.LinAlgError as err:
             raise ValueError('Modal 2x-thru: the S21 block of the 2x-thru is singular at some frequency, '
                              'its ABCD matrix does not exist.') from err
@@ -5624,11 +5377,11 @@ class Modal_NZC_2xThru(IEEEP370):
         n_f = frequency.npoints
 
         tv, info = self._get_transform(s2x)
-        z_modal = self.modal_z0 if self.modal_z0 is not None else _modal_references(tv, self.z0)
+        z_modal = self.modal_z0 if self.modal_z0 is not None else self._modal_references(tv, self.z0)
         z_modal = np.asarray(z_modal, dtype=float)
-        xi = _modal_xi(tv, self.z0, z_modal)
+        xi = self._modal_xi(tv, self.z0, z_modal)
         try:
-            s_m = _se2modal(s2x.s, xi)
+            s_m = self._se2modal(s2x.s, xi)
         except np.linalg.LinAlgError as err:
             raise ValueError('Modal 2x-thru: the modal transformation of the 2x-thru is singular.') from err
         self.tv = tv
@@ -5670,8 +5423,8 @@ class Modal_NZC_2xThru(IEEEP370):
         self.z_x = z_x
 
         # back to terminal S-parameters
-        se_side1 = Network(frequency=frequency, s=_modal2se(s_1, xi), z0=self.z0)
-        se_side2 = Network(frequency=frequency, s=_modal2se(s_2, xi), z0=self.z0)
+        se_side1 = Network(frequency=frequency, s=self._modal2se(s_1, xi), z0=self.z0)
+        se_side2 = Network(frequency=frequency, s=self._modal2se(s_2, xi), z0=self.z0)
         return (se_side1, se_side2)
 
     def _check_line_likeness(self, s2x: Network, s_m: ndarray, info: dict) -> None:
@@ -5701,7 +5454,7 @@ class Modal_NZC_2xThru(IEEEP370):
         # mirror symmetry, A = D^T for a reciprocal 2x-thru that is its own mirror image
         valid = f > 0
         try:
-            abcd = _abcd_2nport(s2x.s[valid], self.z0)
+            abcd = self._abcd_2nport(s2x.s[valid], self.z0)
         except np.linalg.LinAlgError as err:
             raise ValueError('Modal 2x-thru: the S21 block of the 2x-thru is singular at some frequency, '
                              'its ABCD matrix does not exist.') from err
@@ -5733,3 +5486,250 @@ class Modal_NZC_2xThru(IEEEP370):
                           'modal transform cannot be found from the 2x-thru, supply it as an array or use '
                           "modal_transform='mixed' for a differential pair.",
                           RuntimeWarning, stacklevel=3)
+
+    @staticmethod
+    def _modal_xi(tv: ndarray, z0: float, z_modal: ndarray) -> tuple[ndarray, ndarray, ndarray, ndarray]:
+        r"""
+        Matrices of the S-parameter change of basis between terminal and modal waves.
+
+        The terminal voltages and currents of N lines are written as
+        :math:`V = T_v V_m` and :math:`I = T_i I_m` with :math:`T_i = T_v^{-T}`, which
+        conserves power and preserves reciprocity. Modal waves are defined with the
+        real modal reference impedances `z_modal`. The returned matrices follow the
+        convention of :meth:`skrf.network.Network.se2gmm`, that is
+        :math:`S_m = (X_{21} + X_{22} S)(X_{11} + X_{12} S)^{-1}`.
+
+        Parameters
+        ----------
+        tv : :class:`numpy.ndarray`, shape (F, N, N)
+            Modal transform, one mode per column.
+        z0 : float
+            Real terminal reference impedance of the 2N ports.
+        z_modal : :class:`numpy.ndarray`, shape (N,)
+            Real modal reference impedance of every mode.
+
+        Returns
+        -------
+        X11, X12, X21, X22 : :class:`numpy.ndarray`, shape (F, 2N, 2N)
+            The same N x N block acts on the ports of the left side and of the right side.
+        """
+        tv = np.asarray(tv, dtype=complex)
+        z_modal = np.asarray(z_modal, dtype=float)
+        n_f, n, _ = tv.shape
+        sqrt_z0 = np.sqrt(z0)
+        u = np.linalg.inv(tv) * sqrt_z0
+        w = z_modal[None, :, None] * np.swapaxes(tv, 1, 2) / sqrt_z0
+        dm = 1.0 / (2.0 * np.sqrt(z_modal))[None, :, None]
+        p = dm * (u + w)
+        m = dm * (u - w)
+        x_p = np.zeros((n_f, 2 * n, 2 * n), dtype=complex)
+        x_m = np.zeros_like(x_p)
+        x_p[:, :n, :n] = p
+        x_p[:, n:, n:] = p
+        x_m[:, :n, :n] = m
+        x_m[:, n:, n:] = m
+        return x_p, x_m, x_m, x_p
+
+    @staticmethod
+    def _se2modal(s: ndarray, xi: tuple[ndarray, ndarray, ndarray, ndarray]) -> ndarray:
+        """
+        Terminal S-parameters to modal S-parameters, see :meth:`_modal_xi`.
+        """
+        x11, x12, x21, x22 = xi
+        a = x21 + x22 @ s
+        b = x11 + x12 @ s
+        return mf.rsolve(b, a)
+
+    @staticmethod
+    def _modal2se(s_m: ndarray, xi: tuple[ndarray, ndarray, ndarray, ndarray]) -> ndarray:
+        """
+        Modal S-parameters to terminal S-parameters, see :meth:`_modal_xi`.
+        """
+        x11, x12, x21, x22 = xi
+        return np.linalg.solve(x22 - s_m @ x12, s_m @ x11 - x21)
+
+    @staticmethod
+    def _abcd_2nport(s: ndarray, z0: float) -> ndarray:
+        """
+        ABCD matrix of a 2N-port in 'second' port order, [V1; I1] = ABCD [V2; -I2].
+
+        :func:`skrf.network.s2a` handles two-ports only. Here the scattering transfer
+        matrix of :func:`skrf.network.s2t`, [b1; a1] = T [a2; b2], is converted with
+        a real, scalar reference impedance `z0`.
+
+        Parameters
+        ----------
+        s : :class:`numpy.ndarray`, shape (F, 2N, 2N)
+        z0 : float
+            Real reference impedance of all the ports.
+
+        Returns
+        -------
+        abcd : :class:`numpy.ndarray`, shape (F, 2N, 2N)
+            N x N blocks [[A, B], [C, D]].
+        """
+        n = s.shape[1] // 2
+        eye = np.eye(n)
+        sqrt_z0 = np.sqrt(z0)
+        k = np.block([[sqrt_z0 * eye, sqrt_z0 * eye], [-eye / sqrt_z0, eye / sqrt_z0]])
+        return k @ s2t(s) @ np.linalg.inv(k)
+
+    @staticmethod
+    def _eig_gap(lam: ndarray) -> ndarray:
+        """
+        Relative spacing of the eigenvalues, shape (F,).
+
+        For each pair of eigenvalues, ``|l_i - l_j| / max(|l_i|, |l_j|)``; the result
+        is the smallest over all the pairs. It is ``inf`` when there is a single mode.
+        """
+        n_f, n = lam.shape
+        gap = np.full(n_f, np.inf)
+        for i in range(n):
+            for j in range(i + 1, n):
+                scale = np.maximum(np.maximum(np.abs(lam[:, i]), np.abs(lam[:, j])), 1e-30)
+                gap = np.minimum(gap, np.abs(lam[:, i] - lam[:, j]) / scale)
+        return gap
+
+    @staticmethod
+    def _track_modes(vec: ndarray, lam: ndarray, start: int) -> tuple[ndarray, ndarray]:
+        """
+        Make eigenvectors continuous over frequency (in place).
+
+        Starting at index `start`, where the modes are the best separated, and going
+        outward in both directions, the columns of every frequency are matched to the
+        previous one with a linear assignment on the overlap magnitudes, then their sign
+        is chosen so that the overlap is positive. The loop is sequential by nature.
+        """
+        n_f = vec.shape[0]
+        for indices in (range(start + 1, n_f), range(start - 1, -1, -1)):
+            prev = start
+            for i in indices:
+                cost = -np.abs(vec[prev].conj().T @ vec[i])
+                from scipy.optimize import linear_sum_assignment
+
+                _, col = linear_sum_assignment(cost)
+                vec[i] = vec[i][:, col]
+                lam[i] = lam[i][col]
+                sign = np.sign(np.real(np.einsum('ik,ik->k', vec[prev].conj(), vec[i])))
+                sign[sign == 0] = 1.0
+                vec[i] = vec[i] * sign
+                prev = i
+        return vec, lam
+
+    @staticmethod
+    def _transform_ripple(vec: ndarray, f: ndarray, deg: int = 3) -> float:
+        """
+        Largest deviation of the modal vectors from a low-order polynomial of frequency.
+
+        The real and imaginary parts of every entry of `vec` (shape (F, N, N)) are fitted
+        with a polynomial of degree `deg` in `f`. The result is about 1e-8 for a uniform
+        coupled line and several 1e-2 or more for fixtures that are not line-like.
+        """
+        if len(f) < 2 * (deg + 2):
+            return 0.0
+        x = f / f[-1]
+        data = vec.reshape(len(f), -1)
+        data = np.concatenate([data.real, data.imag], axis=1)
+        vander = np.vander(x, deg + 1)
+        coef = np.linalg.lstsq(vander, data, rcond=None)[0]
+        return float(np.max(np.abs(data - vander @ coef)))
+
+    @staticmethod
+    def _eig_modal_transform(s2x: Network, z0: float, mode: str = 'const',
+                             eig_scaling: str = 'unit') -> tuple[ndarray, dict]:
+        r"""
+        Estimate the modal transform of a mirror-symmetric 2N-port 2x-thru.
+
+        For a reciprocal fixture-fixture network that is the mirror image of
+        itself, the A block of its ABCD matrix is :math:`A = T_v \cosh(\gamma \ell) T_v^{-1}`
+        when it behaves as N uniform coupled lines, so the columns of :math:`T_v` are
+        the eigenvectors of A.
+
+        Parameters
+        ----------
+        s2x : :class:`~skrf.network.Network`
+            2x-thru, 2N-port, 'second' port order.
+        z0 : float
+            Real reference impedance of the 2x-thru.
+        mode : {'const', 'freq'}
+            'freq' returns the eigenvectors of every frequency point, after tracking them
+            over frequency. 'const' returns a single transform, the average of the real
+            part of the eigenvectors weighted by the relative eigenvalue spacing, which
+            is much less sensitive to noise.
+        eig_scaling : {'unit', 'image'}
+            Column scaling of the 'freq' transform. 'unit': unit norm, with
+            :math:`v^T v` real and positive. 'image': scaled so that the modal image
+            impedance is constant.
+
+        Returns
+        -------
+        tv : :class:`numpy.ndarray`, shape (F, N, N)
+            Modal transform, one mode per column.
+        info : dict
+            'eigenvalues' (F, N), 'eig_gap' (F,), 'mode_order' (N,), 'ripple' (float).
+            A DC point, if any, is excluded from the estimation and takes the values of the
+            first other frequency.
+        """
+        if mode not in ('const', 'freq'):
+            raise ValueError(f"mode must be 'const' or 'freq', not {mode!r}.")
+        if eig_scaling not in ('unit', 'image'):
+            raise ValueError(f"eig_scaling must be 'unit' or 'image', not {eig_scaling!r}.")
+        f = s2x.f
+        s = s2x.s
+        n = s.shape[1] // 2
+        valid = np.flatnonzero(f > 0)
+        if len(valid) == 0:
+            raise ValueError('The 2x-thru has no frequency point above DC.')
+
+        abcd = Modal_NZC_2xThru._abcd_2nport(s[valid], z0)
+        lam, vec = np.linalg.eig(abcd[:, :n, :n])
+        vec = vec / np.linalg.norm(vec, axis=1, keepdims=True)
+        vec = vec * np.exp(-0.5j * np.angle(np.einsum('fik,fik->fk', vec, vec)))[:, None, :]
+        gap = Modal_NZC_2xThru._eig_gap(lam)
+        vec, lam = Modal_NZC_2xThru._track_modes(vec, lam, int(np.argmax(gap)))
+
+        # deterministic order: the slowest mode (smallest Re(cosh) at the lowest frequency) first
+        order = np.argsort(lam[0].real, kind='stable')
+        vec = vec[:, :, order]
+        lam = lam[:, order]
+        ripple = Modal_NZC_2xThru._transform_ripple(vec, f[valid])
+
+        if mode == 'const':
+            weight = np.where(np.isfinite(gap), gap, 1.0)
+            if not weight.sum() > 0:
+                weight = np.ones_like(weight)
+            const = np.einsum('f,fik->ik', weight / weight.sum(), vec.real)
+            const = const / np.linalg.norm(const, axis=0, keepdims=True)
+            vec = np.broadcast_to(const, vec.shape).astype(complex)
+        elif eig_scaling == 'image':
+            ti = np.linalg.inv(np.swapaxes(vec, 1, 2))
+            b_m = np.linalg.inv(vec) @ abcd[:, :n, n:] @ ti
+            c_m = np.linalg.inv(ti) @ abcd[:, n:, :n] @ vec
+            z_k = np.sqrt(np.diagonal(b_m, axis1=1, axis2=2) / np.diagonal(c_m, axis1=1, axis2=2))
+            z_k = np.where(z_k.real < 0, -z_k, z_k)
+            z_ref = np.median(np.abs(z_k), axis=0)
+            vec = vec * np.sqrt(z_k / z_ref)[:, None, :]
+
+        tv = np.empty((len(f), n, n), dtype=complex)
+        tv[:] = vec[0]
+        tv[valid] = vec
+        eigenvalues = np.empty((len(f), n), dtype=complex)
+        eigenvalues[:] = lam[0]
+        eigenvalues[valid] = lam
+        eig_gap = np.full(len(f), gap[0])
+        eig_gap[valid] = gap
+        info = {'eigenvalues': eigenvalues, 'eig_gap': eig_gap, 'mode_order': order, 'ripple': ripple}
+        return tv, info
+
+    @staticmethod
+    def _modal_references(tv: ndarray, z0: float) -> ndarray:
+        """
+        Real modal reference impedances that go with the modal transform `tv`.
+
+        For the mode k, ``z0 * median_f(norm(Ti[:, k]) / norm(Tv[:, k]))`` with ``Ti = Tv^-T``.
+        For the mixed-mode transform of a differential pair it gives exactly ``2 * z0``
+        (differential) and ``z0 / 2`` (common).
+        """
+        ti = np.linalg.inv(np.swapaxes(tv, 1, 2))
+        ratio = np.linalg.norm(ti, axis=1) / np.linalg.norm(tv, axis=1)
+        return z0 * np.median(ratio, axis=0)
