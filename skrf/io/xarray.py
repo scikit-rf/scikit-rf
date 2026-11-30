@@ -210,6 +210,10 @@ def _networkset_to_xarray(ns: NetworkSet) -> xr.Dataset:
     )
 
 
+def _python_scalar(value):
+    return value.item() if isinstance(value, np.generic) else value
+
+
 def _networkset_from_xarray(ds: xr.Dataset) -> NetworkSet:
     frequency = _frequency(ds)
     noise_freq = _frequency(ds, 'noise_f_hz') if 'noise' in ds else None
@@ -217,7 +221,8 @@ def _networkset_from_xarray(ds: xr.Dataset) -> NetworkSet:
     ntwks = []
     for i, attrs in enumerate(ds.coords['network_attrs'].values):
         attrs = json.loads(str(attrs))
-        p = {k: ds.coords[k].values[i].item() for k in params} if params else None
+        # numpy scalars become Python ones; variable-length strings already are str
+        p = {k: _python_scalar(ds.coords[k].values[i]) for k in params} if params else None
         noise = {'noise_freq': noise_freq, 'noise': ds['noise'].values[i]} if noise_freq else {}
         ntwks.append(_network(frequency, ds['s'].values[i], ds['z0'].values[i], attrs, p, **noise))
     return NetworkSet(ntwks, name=ds.attrs['name'])
@@ -535,6 +540,11 @@ def write_zarr(store, obj, **kwargs) -> None:
     kwargs.setdefault('mode', 'w')
     kwargs.setdefault('consolidated', False)
     ds = obj if isinstance(obj, xr.Dataset) else to_xarray(obj)
+    # Zarr v3 has no specification for numpy's fixed-length strings (zarr 3.1 warns
+    # when writing them), so store them as variable-length strings, which have one.
+    fixed = [name for name, var in ds.variables.items() if var.dtype.kind == 'U']
+    ds = ds.assign_coords({name: ds[name].astype(object) for name in fixed if name in ds.coords})
+    ds = ds.assign({name: ds[name].astype(object) for name in fixed if name not in ds.coords})
     ds.to_zarr(store, **kwargs)
 
 
