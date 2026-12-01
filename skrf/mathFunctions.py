@@ -1208,7 +1208,7 @@ def is_unitary(mat: np.ndarray, tol: float = ALMOST_ZERO) -> bool:
     if not is_square(mat):
         return False
     return np.allclose(get_Hermitian_transpose(mat) @ mat,
-                        np.identity(mat.shape[0]), atol=tol)
+                        np.identity(mat.shape[0]), atol=tol, rtol=0)
 
 
 def is_symmetric(mat: np.ndarray, tol: int = ALMOST_ZERO) -> bool:
@@ -1233,7 +1233,7 @@ def is_symmetric(mat: np.ndarray, tol: int = ALMOST_ZERO) -> bool:
     """
     if not is_square(mat):
         return False
-    return np.allclose(mat, mat.transpose(), atol=tol)
+    return np.allclose(mat, mat.transpose(), atol=tol, rtol=0)
 
 
 def get_Hermitian_transpose(mat: np.ndarray) -> np.ndarray:
@@ -1275,7 +1275,7 @@ def is_Hermitian(mat: np.ndarray, tol: float = ALMOST_ZERO) -> bool:
     """
     if not is_square(mat):
         return False
-    return np.allclose(mat, get_Hermitian_transpose(mat), atol=tol)
+    return np.allclose(mat, get_Hermitian_transpose(mat), atol=tol, rtol=0)
 
 
 def is_positive_definite(mat: np.ndarray, tol: float = ALMOST_ZERO) -> bool:
