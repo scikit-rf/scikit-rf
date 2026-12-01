@@ -3,6 +3,7 @@ import tempfile
 import unittest
 
 import numpy as np
+import pytest
 
 import skrf as rf
 from skrf.io import Touchstone
@@ -199,3 +200,32 @@ class IOTestCase(unittest.TestCase):
                 assert "s_db 11" in df.columns
             else:
                 assert "s_db 1_1" in df.columns
+
+
+@pytest.mark.parametrize("file_type, extension", [("csv", "csv"), ("html", "html"), ("excel", "xlsx")])
+def test_network_2_spreadsheet_file_types(tmp_path, monkeypatch, file_type, extension):
+    """Each documented file type can be written, by default to a file named after the network."""
+    if file_type == "excel":
+        pytest.importorskip("openpyxl")
+    ntwk = rf.Network(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ntwk1.s2p"))
+    monkeypatch.chdir(tmp_path)
+
+    ntwk.write_spreadsheet(file_type=file_type)
+
+    assert [p.name for p in tmp_path.iterdir()] == [f"ntwk1.{extension}"]
+
+
+def test_network_2_spreadsheet_frequency_label(tmp_path):
+    """The frequency column is labelled with its unit."""
+    ntwk = rf.Network(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ntwk1.s2p"))
+
+    ntwk.write_spreadsheet(file_name=tmp_path / "ntwk1.csv", file_type="csv", form="ri")
+    header = (tmp_path / "ntwk1.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
+    data = np.loadtxt(tmp_path / "ntwk1.csv", delimiter=",", skiprows=1)
+    assert header[0] == "Freq(GHz)"
+    np.testing.assert_allclose(data[:, 0], ntwk.frequency.f_scaled)
+    np.testing.assert_allclose(data[:, header.index("S21 Real")], ntwk.s_re[:, 1, 0])
+    np.testing.assert_allclose(data[:, header.index("S21 Imag")], ntwk.s_im[:, 1, 0])
+
+    ntwk.write_spreadsheet(file_name=tmp_path / "ntwk1.html", file_type="html")
+    assert "Freq(GHz)" in (tmp_path / "ntwk1.html").read_text(encoding="utf-8")

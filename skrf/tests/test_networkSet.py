@@ -1,6 +1,5 @@
 import glob
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -211,11 +210,11 @@ class NetworkSetTestCase(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tempdir:
             ns.write(file=os.path.join(tempdir, "testing.ns"))
 
-    @pytest.mark.skipif("openpyxl" not in sys.modules, reason="Requires openpyxl in sys.modules.")
     def test_write_spreadsheet(self):
         """
         Test the `write_spreadsheet` method.
         """
+        pytest.importorskip("openpyxl")
         ns = self.ns.copy()
         # should fail if not NetworkSet.name attribute exist
         self.assertRaises(ValueError, ns.write_spreadsheet)
@@ -227,7 +226,8 @@ class NetworkSetTestCase(unittest.TestCase):
             # passing a filename
             ns.write_spreadsheet(file_name=os.path.join(tempdir, "testing2.xlsx"))
             # Using pathlib
-            ns.write_spreadsheet(file_name=Path(tempdir) / "testing2.xlsx")
+            ns.write_spreadsheet(file_name=Path(tempdir) / "testing3.xlsx")
+            self.assertEqual(sorted(os.listdir(tempdir)), ["testing2.xlsx", "testing3.xlsx"])
 
     def test_ntwk_attr_2_df(self):
         """
@@ -542,6 +542,18 @@ class NetworkSetTestCase(unittest.TestCase):
 
             # With Path object
             self.assertIsInstance(NetworkSet.from_citi(Path(citi_file)), NetworkSet)
+
+
+@pytest.mark.parametrize("file_type", ["csv", "html"])
+def test_write_spreadsheet_file_type(tmp_path, monkeypatch, file_type):
+    """For csv and html, each network is written to its own file, named after the network."""
+    test_dir = Path(__file__).parent
+    ns = NetworkSet([rf.Network(test_dir / f"ntwk{k}.s2p") for k in (1, 2, 3)], name="testing")
+    monkeypatch.chdir(tmp_path)
+
+    ns.write_spreadsheet(file_type=file_type)
+
+    assert sorted(p.name for p in tmp_path.iterdir()) == [f"ntwk{k}.{file_type}" for k in (1, 2, 3)]
 
 
 suite = unittest.TestLoader().loadTestsFromTestCase(NetworkSetTestCase)
