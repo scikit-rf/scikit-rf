@@ -6140,6 +6140,24 @@ def cascade(ntwkA: Network, ntwkB: Network) -> Network:
 
 
 
+def _checked_cascade_tree(S: np.ndarray, checked_cascade) -> np.ndarray | None:
+    """Cascade stacked two-port S-parameters pairwise, returning None if singular."""
+    P = S
+    tails = []
+    while P.shape[0] > 1:
+        if P.shape[0] % 2:
+            tails.append(P[-1:])
+            P = P[:-1]
+        P = checked_cascade(P[0::2], P[1::2])
+        if P is None:
+            return None
+    for tail in reversed(tails):
+        P = checked_cascade(P, tail)
+        if P is None:
+            return None
+    return P[0]
+
+
 def cascade_list(l: Sequence[Network]) -> Network:
     """
     Cascade a list of 2N-port networks.
@@ -6182,14 +6200,23 @@ def cascade_list(l: Sequence[Network]) -> Network:
                 break
 
         if z0_matches:
-            S = first.s.copy()
-            singular = False
-            for ntwk in l[1:]:
-                det = 1.0 - S[..., 1, 1] * ntwk.s[..., 0, 0]
-                if np.allclose(det, 0.0):
-                    singular = True
-                    break
-                S = cascade_2port_s(S, ntwk.s)
+            def checked_cascade(A, B):
+                det = 1.0 - A[..., 1, 1] * B[..., 0, 0]
+                if np.any(np.isclose(det, 0.0)):
+                    return None
+                return cascade_2port_s(A, B)
+
+            stacked = np.stack([ntwk.s for ntwk in l], axis=0)
+            S = _checked_cascade_tree(stacked, checked_cascade)
+            singular = S is None
+            if singular:
+                S = first.s.copy()
+                singular = False
+                for ntwk in l[1:]:
+                    S = checked_cascade(S, ntwk.s)
+                    if S is None:
+                        singular = True
+                        break
 
             if not singular:
                 out = first.copy(shallow_copy=True)

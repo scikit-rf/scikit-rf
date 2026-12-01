@@ -3425,6 +3425,16 @@ class NetworkTestCase(unittest.TestCase):
         self.assertEqual(res_z_list.z0[0, 0], 50)
         self.assertEqual(res_z_list.z0[0, 1], 25)
 
+        # Test a pairwise-singular intermediate falls back to the finite sequential cascade
+        a = np.array([[[.10, .25], [.32, .15]]], dtype=complex)
+        b = np.array([[[.08, .12], [.34, .40]]], dtype=complex)
+        c = np.array([[[.05, .20], [.20, 1.0]]], dtype=complex)
+        d = np.array([[[1.0, .14], [.11, .12]]], dtype=complex)
+        pair_nets = [rf.Network(frequency=rf.Frequency(1, 1, 1, 'GHz'), s=x, z0=50) for x in (a, b, c, d)]
+        pair_seq = ((pair_nets[0] ** pair_nets[1]) ** pair_nets[2]) ** pair_nets[3]
+        pair_list = rf.network.cascade_list(pair_nets)
+        np.testing.assert_allclose(pair_list.s, pair_seq.s)
+
         # Test fallback when internal z0 does not match
         z_mismatch = [
             rf.Network(frequency=freq, s=self.rng.random((21, 2, 2)) * 0.1, z0=50),
