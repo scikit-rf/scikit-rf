@@ -4915,11 +4915,6 @@ class IEEEP370_MM_ZC_2xThru(IEEEP370):
         return (fig, ax)
 
 
-# ---------------------------------------------------------------------------
-# Modal 2x-thru de-embedding of N coupled lines (extension outside IEEE 370)
-# ---------------------------------------------------------------------------
-
-
 class Modal_NZC_2xThru(IEEEP370):
     r"""
     Creates error boxes from a 2N-port test fixture 2x-thru, for N coupled lines.
