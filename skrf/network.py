@@ -1671,13 +1671,25 @@ class Network:
       """
       The noise figure for the network if the source impedance is z.
       """
+      noise = self.n
+      singular_shunt = (noise[:, 0, 0] == 0) & (noise[:, 0, 1] == 0) & (noise[:, 1, 0] == 0)
+      ys = 1./z
+      gs = np.real(ys)
+      shunt_nf = 1 + np.real(noise[:, 1, 1])/(4.*K_BOLTZMANN*T0*gs)
+      if np.all(singular_shunt):
+          return shunt_nf
+
       y_opt = self.y_opt
       fmin = self.nfmin
       rn = self.rn
 
-      ys = 1./z
-      gs = np.real(ys)
-      return fmin + rn/gs * np.square(np.absolute(ys - y_opt))
+      if np.any(singular_shunt):
+          with np.errstate(divide='ignore', invalid='ignore'):
+              result = fmin + rn/gs * np.square(np.absolute(ys - y_opt))
+          result = np.where(singular_shunt, shunt_nf, result)
+      else:
+          result = fmin + rn/gs * np.square(np.absolute(ys - y_opt))
+      return result
 
     def nfdb_gs(self, gs: NumberLike) -> np.ndarray:
       """

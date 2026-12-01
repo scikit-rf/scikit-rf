@@ -640,6 +640,19 @@ class Media(ABC):
 
         return self.load(1.0, nports, **kwargs)
 
+    def _set_resistor_noise(self, result: Network, R: NumberLike, T: NumberLike | None,
+                            shunt: bool = False) -> None:
+        if T is None:
+            return
+
+        noise = np.zeros((result.frequency.npoints, 2, 2), dtype=complex)
+        if shunt:
+            noise[:, 1, 1] = 4 * _const.K_BOLTZMANN * T * np.real(1 / np.asarray(R))
+        else:
+            noise[:, 0, 0] = 4 * _const.K_BOLTZMANN * T * np.real(R)
+        result.noise = noise
+        result.noise_freq = self.frequency.copy()
+
     def resistor(self, R: NumberLike, *args, **kwargs) -> Network:
         r"""
         Resistor.
@@ -649,6 +662,9 @@ class Media(ABC):
         R : number, array
             Resistance , in Ohms. If this is an array, must be of
             same length as frequency vector.
+        T : number, array-like, optional
+            Noise temperature in Kelvin. When given, attach the resistor's
+            thermal noise correlation matrix. The default is noiseless.
         \*args, \*\*kwargs : arguments, key word arguments
             passed to :func:`match`, which is called initially to create a
             'blank' network.
@@ -667,6 +683,7 @@ class Media(ABC):
         inductor
         """
         s_def = kwargs.pop('s_def', S_DEF_DEFAULT)
+        T = kwargs.pop('T', None)
         result = self.match(nports=2, s_def='power', **kwargs)
         s = np.zeros(shape=result.s.shape, dtype=complex)
         R = np.array(R)
@@ -687,6 +704,7 @@ class Media(ABC):
         if s_def != 'power':
             result.renormalize(z_new=result.z0, s_def=s_def)
 
+        self._set_resistor_noise(result, R, T)
         return result
 
     def capacitor(self, C: NumberLike, **kwargs) -> Network:
@@ -1378,6 +1396,9 @@ class Media(ABC):
         ----------
         R : number, array-like
             Resistor in Ohm.
+        T : number, array-like, optional
+            Noise temperature in Kelvin. When given, attach the resistor's
+            thermal noise correlation matrix. The default is noiseless.
         \*\*kwargs : arguments, keyword arguments
             passed to func:`resistor`
 
@@ -1401,8 +1422,11 @@ class Media(ABC):
         shunt_inductor
         shunt_capacitor
         """
-        return self.shunt(self.resistor(R=R, **kwargs) **
-                          self.short(**kwargs), **kwargs)
+        T = kwargs.pop('T', None)
+        result = self.shunt(self.resistor(R=R, **kwargs) **
+                            self.short(**kwargs), **kwargs)
+        self._set_resistor_noise(result, R, T, shunt=True)
+        return result
 
     def shunt_capacitor(self, C: NumberLike, **kwargs) -> Network:
         r"""
