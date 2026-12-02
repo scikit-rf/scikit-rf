@@ -481,8 +481,8 @@ class NetworkSetTestCase(unittest.TestCase):
 
     def test_to_mdif(self):
         """Test is NetworkSet are equal after writing and reading to MDIF"""
-        with tempfile.NamedTemporaryFile(suffix=".mdif") as tmpfile:
-            test_file = tmpfile.name
+        with tempfile.TemporaryDirectory() as tempdir:
+            test_file = Path(tempdir) / "networkset.mdif"
 
             # With and without Path objects
             for func in (str, Path):
