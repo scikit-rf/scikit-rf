@@ -646,6 +646,7 @@ class Media(ABC):
             return
 
         noise = np.zeros((result.frequency.npoints, 2, 2), dtype=complex)
+        T = np.asarray(T)
         if shunt:
             noise[:, 1, 1] = 4 * _const.K_BOLTZMANN * T * np.real(1 / np.asarray(R))
         else:

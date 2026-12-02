@@ -1635,8 +1635,16 @@ class Network:
       The optimum source admittance to minimize noise.
       """
       noise = self.n
-      return (np.sqrt(noise[:,1,1]/noise[:,0,0] - np.square(np.imag(noise[:,0,1]/noise[:,0,0])))
-          + 1.j*np.imag(noise[:,0,1]/noise[:,0,0]))
+      nonzero_series_noise = noise[:,0,0] != 0
+      shape = noise[:,0,0].shape
+
+      noise_22_over_11 = np.full(shape, np.nan, dtype=complex)
+      np.divide(noise[:,1,1], noise[:,0,0], out=noise_22_over_11, where=nonzero_series_noise)
+      noise_12_over_11 = np.full(shape, np.nan, dtype=complex)
+      np.divide(noise[:,0,1], noise[:,0,0], out=noise_12_over_11, where=nonzero_series_noise)
+
+      imag_ratio = np.imag(noise_12_over_11)
+      return np.sqrt(noise_22_over_11 - np.square(imag_ratio)) + 1.j*imag_ratio
 
     @property
     def z_opt(self) -> np.ndarray:
@@ -1679,15 +1687,16 @@ class Network:
       if np.all(singular_shunt):
           return shunt_nf
 
-      y_opt = self.y_opt
-      fmin = self.nfmin
       rn = self.rn
 
       if np.any(singular_shunt):
-          with np.errstate(divide='ignore', invalid='ignore'):
-              result = fmin + rn/gs * np.square(np.absolute(ys - y_opt))
+          y_opt = self.y_opt
+          fmin = self.nfmin
+          result = fmin + rn/gs * np.square(np.absolute(ys - y_opt))
           result = np.where(singular_shunt, shunt_nf, result)
       else:
+          y_opt = self.y_opt
+          fmin = self.nfmin
           result = fmin + rn/gs * np.square(np.absolute(ys - y_opt))
       return result
 

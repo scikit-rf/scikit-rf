@@ -306,6 +306,26 @@ class DefinedGammaZ0TestCase(unittest.TestCase):
         assert_array_almost_equal(ntwk.noise, expected)
         assert_array_almost_equal(ntwk.nf(50), 2 * np.ones(len(ntwk.frequency)))
 
+    def test_resistor_noise_accepts_temperature_sequence(self):
+        media = DefinedGammaZ0(frequency=Frequency(1, 3, 3, unit='GHz'), gamma=1j, z0=50)
+        temperatures = [240.0, 270.0, 310.0]
+        ntwk = media.resistor(50, T=temperatures)
+
+        expected = np.zeros((3, 2, 2), dtype=complex)
+        expected[:, 0, 0] = 4 * K_BOLTZMANN * np.asarray(temperatures) * 50
+        assert_array_almost_equal(ntwk.noise, expected)
+
+        shunt_ntwk = media.shunt_resistor(50, T=temperatures)
+        expected = np.zeros((3, 2, 2), dtype=complex)
+        expected[:, 1, 1] = 4 * K_BOLTZMANN * np.asarray(temperatures) / 50
+        assert_array_almost_equal(shunt_ntwk.noise, expected)
+
+    def test_resistor_noise_figure_with_zero_temperature_point(self):
+        media = DefinedGammaZ0(frequency=Frequency(1, 3, 3, unit='GHz'), gamma=1j, z0=50)
+        ntwk = media.resistor(50, T=np.array([290.0, 0.0, 291.0]))
+
+        assert_array_almost_equal(ntwk.nf(50), [2.0, 1.0, 1 + 291.0 / T0])
+
     def test_resistor_noiseless_by_default(self):
         self.assertFalse(self.dummy_media.resistor(50).noisy)
         self.assertFalse(self.dummy_media.shunt_resistor(50).noisy)
