@@ -2152,8 +2152,13 @@ class TwoPortOnePath(TwelveTerm):
             ntwk = ntwk_tuple.copy()
             sp,rp = self.sp,self.rp
 
-            ntwk.s[:,rp,rp] = 0
-            ntwk.s[:,sp,rp] = 0
+            # Fill the unmeasured raw data with the values that correct to
+            # zero (directivity and isolation of the unused direction). A raw
+            # 0 would correct to a fictitious reflection at the passive port,
+            # which then changes the corrected transmission.
+            unused = 'reverse' if sp == 0 else 'forward'
+            ntwk.s[:,rp,rp] = self.coefs[f'{unused} directivity']
+            ntwk.s[:,sp,rp] = self.coefs[f'{unused} isolation']
             out = TwelveTerm.apply_cal(self, ntwk)
             out.s[:,rp,rp] = 0
             out.s[:,sp,rp] = 0
