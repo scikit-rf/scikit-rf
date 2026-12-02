@@ -132,5 +132,6 @@ If you use scikit-rf, see :doc:`citations_ack/acknowledging`.
     Citing scikit-rf <citations_ack/acknowledging>
     scikit-rf Citations <citations_ack/citations>
     about
+    related_apps
     users
     license

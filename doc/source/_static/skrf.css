@@ -573,6 +573,27 @@ html:not(.dark) .yue img.sk-dark-only {
   display: none;
 }
 
+/* Related Apps cards share the available width and wrap on narrow screens. */
+.yue .sk-app-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+
+.yue .sk-app-card {
+  border: 1px solid var(--sy-c-divider);
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.yue .sk-app-card > :first-child {
+  margin-top: 0;
+}
+
+.yue .sk-app-card > :last-child {
+  margin-bottom: 0;
+}
+
 /* Users: each organization's logo beside its description. */
 .yue section.sk-users {
   display: flow-root;
