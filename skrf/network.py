@@ -6140,6 +6140,19 @@ def cascade(ntwkA: Network, ntwkB: Network) -> Network:
 
 
 
+_CASCADE_TREE_MIN_NETWORKS = 16
+_CASCADE_TREE_MAX_FREQUENCY_POINTS = 256
+
+
+def _use_cascade_tree(network_count: int, frequency_count: int) -> bool:
+    # Pairwise reduction copies the chain into one stacked array. It pays off for
+    # many stages with narrow frequency sweeps, while wide sweeps are memory-bound.
+    return (
+        network_count >= _CASCADE_TREE_MIN_NETWORKS
+        and frequency_count <= _CASCADE_TREE_MAX_FREQUENCY_POINTS
+    )
+
+
 def _checked_cascade_tree(S: np.ndarray, checked_cascade) -> np.ndarray | None:
     """Cascade stacked two-port S-parameters pairwise, returning None if singular."""
     P = S
@@ -6206,10 +6219,12 @@ def cascade_list(l: Sequence[Network]) -> Network:
                     return None
                 return cascade_2port_s(A, B)
 
-            stacked = np.stack([ntwk.s for ntwk in l], axis=0)
-            S = _checked_cascade_tree(stacked, checked_cascade)
-            singular = S is None
-            if singular:
+            S = None
+            if _use_cascade_tree(len(l), first.frequency.npoints):
+                stacked = np.stack([ntwk.s for ntwk in l], axis=0)
+                S = _checked_cascade_tree(stacked, checked_cascade)
+
+            if S is None:
                 S = first.s.copy()
                 singular = False
                 for ntwk in l[1:]:
@@ -6217,6 +6232,8 @@ def cascade_list(l: Sequence[Network]) -> Network:
                     if S is None:
                         singular = True
                         break
+            else:
+                singular = False
 
             if not singular:
                 out = first.copy(shallow_copy=True)

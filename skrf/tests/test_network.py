@@ -3431,7 +3431,14 @@ class NetworkTestCase(unittest.TestCase):
         c = np.array([[[.05, .20], [.20, 1.0]]], dtype=complex)
         d = np.array([[[1.0, .14], [.11, .12]]], dtype=complex)
         pair_nets = [rf.Network(frequency=rf.Frequency(1, 1, 1, 'GHz'), s=x, z0=50) for x in (a, b, c, d)]
-        pair_seq = ((pair_nets[0] ** pair_nets[1]) ** pair_nets[2]) ** pair_nets[3]
+        thru = np.array([[[0, 1], [1, 0]]], dtype=complex)
+        pair_nets.extend(
+            rf.Network(frequency=rf.Frequency(1, 1, 1, 'GHz'), s=thru, z0=50)
+            for _ in range(12)
+        )
+        pair_seq = pair_nets[0]
+        for ntwk in pair_nets[1:]:
+            pair_seq = pair_seq ** ntwk
         pair_list = rf.network.cascade_list(pair_nets)
         np.testing.assert_allclose(pair_list.s, pair_seq.s)
 
