@@ -644,6 +644,10 @@ class Media(ABC):
         r"""
         Resistor.
 
+        The network topology is::
+
+            (Port 1)-----[R]-----(Port 2)
+
         Parameters
         ----------
         R : number, array
@@ -692,6 +696,10 @@ class Media(ABC):
     def capacitor(self, C: NumberLike, **kwargs) -> Network:
         r"""
         Capacitor.
+
+        The network topology is::
+
+            (Port 1)-----[C]-----(Port 2)
 
         Parameters
         ----------
@@ -743,6 +751,10 @@ class Media(ABC):
         r"""
         Inductor.
 
+        The network topology is::
+
+            (Port 1)-----[L]-----(Port 2)
+
         Parameters
         ----------
         L : number, array
@@ -793,6 +805,12 @@ class Media(ABC):
         r"""
         Two-port network for an impedance mismatch.
 
+        The network topology is::
+
+            (Port 1)-----[Mismatch]-----(Port 2)
+
+        Port 1 has impedance `z1` and port 2 has impedance `z2`.
+
         Parameters
         ----------
         z1 : number, or array-like
@@ -836,6 +854,12 @@ class Media(ABC):
     def tee(self, **kwargs) -> Network:
         r"""
         Ideal, lossless tee. (3-port splitter).
+
+        The network topology is::
+
+            (Port 1)-----+-----(Port 2)
+                         |
+                      (Port 3)
 
         Parameters
         ----------
@@ -959,6 +983,10 @@ class Media(ABC):
         r"""
         Matched transmission line of length 0.
 
+        The network topology is::
+
+            (Port 1)---------------(Port 2)
+
         Parameters
         ----------
         z0 : number, or array-like or None
@@ -999,6 +1027,10 @@ class Media(ABC):
              z0: NumberLike | str | None = None, embed: bool = False, **kwargs) -> Network:
         r"""
         Transmission line of a given length and impedance.
+
+        The network topology is::
+
+            (Port 1)-----[Line]-----(Port 2)
 
         The units of `length` are interpreted according to the value
         of `unit`. If `z0` is not None, then a line specified impedance
@@ -1253,6 +1285,15 @@ class Media(ABC):
         r"""
         Shunts a :class:`~skrf.network.Network`.
 
+        The network topology is::
+
+            (Port 1)-----+-----(Port 2)
+                         |
+                        [ntwk]
+
+        Port 1 and Port 2 are the two free ports of the tee. The remaining ports
+        of `ntwk`, if any, follow as Port 3 and up.
+
         This creates a :func:`tee` and connects
         `ntwk` to port 1, and returns the result.
 
@@ -1374,6 +1415,14 @@ class Media(ABC):
         r"""
         Shunted resistor.
 
+        The network topology is::
+
+            (Port 1)-----+-----(Port 2)
+                         |
+                         [R]
+                         |
+                        GND
+
         Parameters
         ----------
         R : number, array-like
@@ -1407,6 +1456,14 @@ class Media(ABC):
     def shunt_capacitor(self, C: NumberLike, **kwargs) -> Network:
         r"""
         Shunted capacitor.
+
+        The network topology is::
+
+            (Port 1)-----+-----(Port 2)
+                         |
+                         [C]
+                         |
+                        GND
 
         Parameters
         ----------
@@ -1442,6 +1499,14 @@ class Media(ABC):
         r"""
         Shunted inductor.
 
+        The network topology is::
+
+            (Port 1)-----+-----(Port 2)
+                         |
+                         [L]
+                         |
+                        GND
+
         Parameters
         ----------
         L : number, array-like
@@ -1476,6 +1541,16 @@ class Media(ABC):
         r"""
         Capacitor with Q factor.
 
+        The network topology is::
+
+                     +-----[C]-----+
+                     |             |
+            (Port 1)-+             +-(Port 2)
+                     |             |
+                     +-----[R]-----+
+
+        The capacitor and the resistor modelling its loss are in parallel.
+
         Parameters
         ----------
         C : number, array-like
@@ -1507,6 +1582,10 @@ class Media(ABC):
                    **kwargs) -> Network:
         r"""
         Inductor with Q factor.
+
+        The network topology is::
+
+            (Port 1)-----[L]-----[R]-----(Port 2)
 
         Parameters
         ----------
@@ -1544,6 +1623,10 @@ class Media(ABC):
                    unit: str = 'deg', name: str = '', **kwargs) -> Network:
         r"""
         Ideal matched attenuator of a given length.
+
+        The network topology is::
+
+            (Port 1)-----[Attenuator]-----[Line]-----(Port 2)
 
         Parameters
         ----------
@@ -1583,6 +1666,10 @@ class Media(ABC):
         r"""
         Lossless, symmetric mismatch defined by its return loss.
 
+        The network topology is::
+
+            (Port 1)-----[Mismatch]-----(Port 2)
+
         Parameters
         ----------
         s11 : complex number, number, or array-like
@@ -1618,6 +1705,13 @@ class Media(ABC):
     def isolator(self, source_port: int = 0, **kwargs) -> Network:
         r"""
         Two-port isolator.
+
+        The network topology is::
+
+            (Port 1)-----[Isolator]-----(Port 2)
+
+        Power flows from port 1 to port 2 if `source_port` is 0, and from port 2
+        to port 1 if it is 1.
 
         Parameters
         -------------
