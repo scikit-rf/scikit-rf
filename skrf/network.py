@@ -1644,7 +1644,10 @@ class Network:
       np.divide(noise[:,0,1], noise[:,0,0], out=noise_12_over_11, where=nonzero_series_noise)
 
       imag_ratio = np.imag(noise_12_over_11)
-      return np.sqrt(noise_22_over_11 - np.square(imag_ratio)) + 1.j*imag_ratio
+      radicand = noise_22_over_11 - np.square(imag_ratio)
+      real_noise_term = np.full(shape, complex(np.nan, np.nan), dtype=complex)
+      np.sqrt(radicand, out=real_noise_term, where=nonzero_series_noise)
+      return real_noise_term + 1.j*imag_ratio
 
     @property
     def z_opt(self) -> np.ndarray:
