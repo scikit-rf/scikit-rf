@@ -289,6 +289,19 @@ class Network:
     are accessible through properties as well. These also return
     :class:`numpy.ndarray`'s.
 
+    Only :attr:`s` is stored. :attr:`z`, :attr:`y`, :attr:`a`, :attr:`g`,
+    :attr:`h` and :attr:`t` are computed from :attr:`s` every time they are
+    read, so they are returned as read-only arrays: writing into one in place,
+    such as ``ntwk.z[:, 0, 0] = 0``, raises a :class:`ValueError` instead of
+    being silently lost. To change a network through one of these parameters,
+    assign a whole matrix, which updates :attr:`s`::
+
+        z = ntwk.z.copy()
+        z[:, 0, 0] = 0
+        ntwk.z = z
+
+    Use ``ntwk.z.copy()`` on its own when you only need an array you can modify.
+
     =====================  =============================================
     Property               Meaning
     =====================  =============================================
@@ -1217,6 +1230,13 @@ class Network:
         a
         h
 
+        Notes
+        -----
+        The g-matrix is computed from :attr:`s` on every read and is
+        returned read-only. To change it, assign a whole matrix
+        (``ntwk.g = new_g``), or use ``ntwk.g.copy()`` to get an array
+        you can modify. See :class:`Network` for an example.
+
         References
         ----------
         .. [#] https://en.wikipedia.org/wiki/Two-port_network#Inverse_hybrid_parameters_(g-parameters)
@@ -1252,6 +1272,13 @@ class Network:
         a
         h
 
+        Notes
+        -----
+        The h-matrix is computed from :attr:`s` on every read and is
+        returned read-only. To change it, assign a whole matrix
+        (``ntwk.h = new_h``), or use ``ntwk.h.copy()`` to get an array
+        you can modify. See :class:`Network` for an example.
+
         References
         ----------
         .. [#] http://en.wikipedia.org/wiki/Two-port_network#Hybrid_parameters_(h-parameters)
@@ -1286,6 +1313,13 @@ class Network:
         t
         a
 
+        Notes
+        -----
+        The y-matrix is computed from :attr:`s` on every read and is
+        returned read-only. To change it, assign a whole matrix
+        (``ntwk.y = new_y``), or use ``ntwk.y.copy()`` to get an array
+        you can modify. See :class:`Network` for an example.
+
         References
         ----------
         .. [#] http://en.wikipedia.org/wiki/Admittance_parameters
@@ -1319,6 +1353,13 @@ class Network:
         z
         t
         a
+
+        Notes
+        -----
+        The z-matrix is computed from :attr:`s` on every read and is
+        returned read-only. To change it, assign a whole matrix
+        (``ntwk.z = new_z``), or use ``ntwk.z.copy()`` to get an array
+        you can modify. See :class:`Network` for an example.
 
         References
         ----------
@@ -1356,6 +1397,13 @@ class Network:
         z
         t
         a
+
+        Notes
+        -----
+        The t-matrix is computed from :attr:`s` on every read and is
+        returned read-only. To change it, assign a whole matrix
+        (``ntwk.t = new_t``), or use ``ntwk.t.copy()`` to get an array
+        you can modify. See :class:`Network` for an example.
 
         References
         -----------
@@ -1423,6 +1471,13 @@ class Network:
         t
         a
         abcd
+
+        Notes
+        -----
+        The a-matrix is computed from :attr:`s` on every read and is
+        returned read-only. To change it, assign a whole matrix
+        (``ntwk.a = new_a``), or use ``ntwk.a.copy()`` to get an array
+        you can modify. See :class:`Network` for an example.
 
         References
         ----------
