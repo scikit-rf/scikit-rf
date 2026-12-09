@@ -366,8 +366,9 @@ class CPW(Media):
 
         # equation (3a) from [GhNa84] or (6) from [GhNa83]
         k1 = a / b
-        kk1 = ellipk(k1)
-        kpk1 = ellipk(sqrt(1. - k1 * k1))
+        # scipy.special.ellipk takes the parameter m = k**2, not the modulus k
+        kk1 = ellipk(k1 * k1)
+        kpk1 = ellipk(1. - k1 * k1)
         q1 = ellipa(k1)
 
         # backside is metal

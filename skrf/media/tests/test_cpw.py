@@ -294,6 +294,27 @@ class CPWTestCase(unittest.TestCase):
 
             line = cpw.line(d = 25e-3, unit = 'm')
 
+    def test_elliptic_integrals(self):
+        """
+        Test that the complete elliptic integrals K(k1) and K'(k1) used for the
+        conductor loss agree with the K(k)/K'(k) approximation `ellipa`.
+
+        scipy.special.ellipk takes the parameter m = k**2, so the modulus k1
+        must be squared before the call.
+        """
+        from scipy.special import ellipk
+
+        from skrf.media.cpw import ellipa
+        freq = Frequency(1, 1, 1, 'GHz')
+        for w, s in [(10e-6, 4e-6), (3.0e-3, 0.3e-3), (100e-6, 200e-6)]:
+            cpw = CPW(frequency = freq, z0_port = 50., w = w, s = s,
+                      h = 1.5e-3, t = None, ep_r = 4.5)
+            _, _, k1, kk1, kpk1 = cpw.analyse_quasi_static(
+                4.5, w, s, 1.5e-3, None, False)
+            self.assertAlmostEqual(kk1, ellipk(k1 * k1), places = 12)
+            self.assertAlmostEqual(kpk1, ellipk(1. - k1 * k1), places = 12)
+            self.assertAlmostEqual(kk1 / kpk1 / ellipa(k1), 1., places = 5)
+
     def test_zero_thickness(self):
         """
         Test if alpha_conductor is nullified when thickness = 0. or None
