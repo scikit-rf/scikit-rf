@@ -19,14 +19,3 @@ Media Classes
    ~freespace.Freespace
    ~definedAEpTandZ0.DefinedAEpTandZ0
 
-
-Line parameter extraction
--------------------------
-
-Propagation constant and characteristic impedance of a line from its S-parameters.
-
-.. autosummary::
-   :toctree: generated/
-
-   ~extraction.extract_line_parameters
-   ~extraction.extract_gamma_two_lines

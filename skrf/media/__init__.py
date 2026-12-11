@@ -41,7 +41,6 @@ from . import (
     definedAEpTandZ0,
     device,
     distributedCircuit,
-    extraction,
     freespace,
     media,
     mline,
@@ -60,7 +59,6 @@ from .device import (
     QuadratureHybrid,
 )
 from .distributedCircuit import DistributedCircuit
-from .extraction import extract_gamma_two_lines, extract_line_parameters
 from .freespace import Freespace
 from .media import (
     DefinedGammaZ0,
@@ -90,8 +88,6 @@ __all__ = [
       "Media",
       "QuadratureHybrid",
       "RectangularWaveguide",
-      "extract_gamma_two_lines",
-      "extract_line_parameters",
       "get_z0_load",
       "has_len",
       "parse_z0",
