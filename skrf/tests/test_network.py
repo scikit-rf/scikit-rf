@@ -2766,6 +2766,35 @@ class NetworkTestCase(unittest.TestCase):
             self.assertTrue(np.allclose(ntwk4.s, ntwk4t.s))
             self.assertTrue(np.allclose(ntwk4.z0, ntwk4t.z0))
 
+    def test_se2gmm2se_pair_z0(self):
+        # Regression test for #1513: the default gmm2se z0 keeps the ports of a pair adjacent
+        freq = rf.Frequency(1, 2, 2, unit='GHz')
+        z0 = np.array([42., 42., 63., 63.])
+
+        # a matched network with unequal pairs must stay matched
+        n = rf.Network(frequency=freq, s=np.zeros((2, 4, 4), dtype=complex), z0=z0)
+        n.se2gmm(p=2)
+        self.assertTrue(np.allclose(n.z0, [[84, 126, 21, 31.5]] * 2))
+        n.gmm2se(p=2)
+        self.assertTrue(np.allclose(n.z0, [[42, 42, 63, 63]] * 2))
+        self.assertTrue(np.allclose(np.diagonal(n.s, axis1=1, axis2=2), 0, atol=1e-12))
+
+        # a port which stays single ended keeps its z0
+        z0_5 = np.array([42., 42., 63., 63., 50.])
+        n = rf.Network(frequency=freq, s=np.zeros((2, 5, 5), dtype=complex), z0=z0_5)
+        n.se2gmm(p=2)
+        n.gmm2se(p=2)
+        self.assertTrue(np.allclose(n.z0, [z0_5] * 2))
+        self.assertTrue(np.allclose(np.diagonal(n.s, axis1=1, axis2=2), 0, atol=1e-12))
+
+        # a random network with unequal pairs is restored
+        s = self.rng.uniform(-1, 1, (2, 4, 4)) + 1j * self.rng.uniform(-1, 1, (2, 4, 4))
+        n = rf.Network(frequency=freq, s=s, z0=z0)
+        n.se2gmm(p=2)
+        n.gmm2se(p=2)
+        self.assertTrue(np.allclose(n.z0, [z0] * 2))
+        self.assertTrue(np.allclose(n.s, s))
+
     def test_se2gmm2se_port_names(self):
         """The mixed mode ports are named after the pair they are made of.
 

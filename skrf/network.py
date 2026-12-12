@@ -4468,8 +4468,8 @@ class Network:
         if z0_se is None:
             z0_se = self.z0.copy()
             z0_avg = 0.5*(0.5*z0_se[:, 0:p] + 2*z0_se[:, p:2*p])
-            z0_se[:, 0:p] = z0_avg
-            z0_se[:, p:2 * p] = z0_avg
+            z0_se[:, 0:2*p:2] = z0_avg
+            z0_se[:, 1:2*p:2] = z0_avg
         else:
             # Make sure shape is correct
             # Only set mixed mode ports
