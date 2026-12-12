@@ -76,7 +76,7 @@ class NanoVNAv2(vna.VNA):
 
         vna = NanoVNAv2("ASRL/dev/ttyACM0::INSTR")  # Linux
         # vna = NanoVNAv2("ASRL1::INSTR")  # Windows
-        freq = skrf.Frequency(start=1, stop=2, unit='GHz', npoints=101)
+        vna.frequency = skrf.Frequency(start=1, stop=2, unit='GHz', npoints=101)
         s11, s21 = vna.get_s11_s21()
 
     1-port calibration assuming ideal reference standards:
@@ -89,14 +89,14 @@ class NanoVNAv2(vna.VNA):
         raw_s1p = skrf.Network("measurement.s1p")
 
         # load s1p networks of measured standards
-        cal_measured = [skrf.Network("short.s1p"), skrf.Network("open.s1p"), skrf.Network("load.s1p"]
+        cal_measured = [skrf.Network("short.s1p"), skrf.Network("open.s1p"), skrf.Network("load.s1p")]
 
         # get ideal standards
-        line = skrf.DefinedGammaZ0(frequency=cal_measured[0].frequency, z0=50)
+        line = skrf.media.DefinedGammaZ0(frequency=cal_measured[0].frequency, z0=50)
         cal_ideals = [line.short(nports=1), line.open(nports=1), line.match(nports=1)]
 
         # run calibration
-        cal = skrf.OnePort(ideals=cal_ideals, measured=cal_measured)
+        cal = skrf.calibration.OnePort(ideals=cal_ideals, measured=cal_measured)
         cal.run()
 
         # apply calibration
