@@ -504,6 +504,7 @@ class Touchstone:
             "[end]": lambda x: None,
         }
 
+        pending_noise: list[float] | None = None
         while True:
             line = fid.readline()
             if not line:
@@ -531,14 +532,31 @@ class Touchstone:
                 if not values:
                     continue
 
+                if pending_noise is not None:
+                    # A second five-field row cannot complete a two-port network record:
+                    # only four network values would still be missing.
+                    if len(values) == 5:
+                        state.parse_noise = True
+                        state.noise.append(pending_noise)
+                    else:
+                        # A repeated network frequency can also start a split record.
+                        state.f.append(pending_noise[0])
+                        state.s.extend(pending_noise[1:])
+                    pending_noise = None
+
                 if (
-                    state.f
+                    state.parse_network
+                    and state.f
                     and len(state.s) % state.numbers_per_line == 0
-                    and values[0] < state.f[-1]
                     and state.rank == 2
                     and self.version == "1.0"
                 ):
-                    state.parse_noise = True
+                    if values[0] < state.f[-1]:
+                        state.parse_noise = True
+                    elif values[0] == state.f[-1] and len(values) == 5:
+                        # A five-field noise row can start at the last network frequency.
+                        pending_noise = values
+                        continue
 
                 if state.parse_network:
                     if len(state.s) % state.numbers_per_line == 0:
@@ -547,6 +565,10 @@ class Touchstone:
 
                 elif state.parse_noise:
                     state.noise.append(values)
+
+        if pending_noise is not None:
+            state.parse_noise = True
+            state.noise.append(pending_noise)
 
         # To prevent that port names are not correctly parsed
         if not state.port_names or len(state.port_names) != state.rank:

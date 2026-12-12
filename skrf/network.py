@@ -2976,15 +2976,17 @@ class Network:
     def _write_noisedata(self, output, format_spec_nf_freq: str = '{}', format_spec_nf_min: str = '{}',
                          format_spec_g_opt_mag: str = '{}', format_spec_g_opt_phase: str = '{}',
                          format_spec_rn: str = '{}', version: str = "1.0"):
-        ntwk = self.copy()
-
         if version in {"2.0", "2.1"}:
             output.write("[Noise Data]\n")
         else:
             output.write("! Noise Data\n")
         output.write("! freq\tnf_min_db\tmagGOpt\tdegGOpt\tRn_eff\n")
-        new = ntwk.copy()
-        new.resample(ntwk.f_noise) # only write data from original noise freqs
+        new = self.copy()
+        if not np.array_equal(self.f, self.f_noise.f):
+            # Noise is already on its own frequency grid. Resample only the network parameters.
+            new.noise = None
+            new.resample(self.f_noise)
+            new.noise = self.noise
         for f, nf, g_opt, rn, z0 in zip(new.f_noise.f_scaled, new.nfmin_db, new.g_opt, new.rn, new.z0):
             effective_rn = rn if version in {"2.0", "2.1"} else rn/z0[0].real
             output.write(format_spec_nf_freq.format(f) + ' ' \

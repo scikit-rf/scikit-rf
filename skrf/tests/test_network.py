@@ -673,6 +673,22 @@ class NetworkTestCase(unittest.TestCase):
         with pytest.raises(ValueError) as e_info:
             snp = ntwk.write_touchstone(return_string=True)
 
+    def test_write_touchstone_single_noise_frequency(self):
+        for frequencies in ([76], [75, 76]):
+            frequency = rf.Frequency.from_f(frequencies, unit="GHz")
+            s = np.tile([[[0.1, 0.02], [0.75, 0.1j]]], (len(frequency), 1, 1))
+            network = rf.Network(frequency=frequency, s=s, z0=50, name="sample")
+            network.set_noise_a(rf.Frequency.from_f([76], unit="GHz"), 3.3, 0.2 + 0.2j, 250)
+
+            stream = io.StringIO(network.write_touchstone(return_string=True))
+            stream.name = "sample.s2p"
+            restored = rf.Network(stream)
+
+            np.testing.assert_array_equal(restored.f, network.f)
+            np.testing.assert_allclose(restored.s, network.s)
+            np.testing.assert_array_equal(restored.f_noise.f, network.f_noise.f)
+            np.testing.assert_allclose(restored.noise, network.noise, rtol=1e-12, atol=0)
+
     def test_write_touchstone_noisy(self):
         ntwk = self.ntwk_noise
 
