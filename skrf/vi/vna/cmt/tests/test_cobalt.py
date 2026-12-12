@@ -10,6 +10,7 @@ import skrf
 from skrf.vi.validators import ValidationError
 
 try:
+    from pyvisa.constants import StatusCode
     from pyvisa.errors import VisaIOError
 
     from skrf.vi.vna import Channel, ValuesFormat
@@ -23,7 +24,11 @@ def analyzer():
     addr = os.getenv("PYTEST_CMT_COBALT_VI_ADDR", "TCPIP0::127.0.0.1::5025::SOCKET")
     try:
         cobalt = Cobalt(addr)
-    except (OSError, VisaIOError) as e:
+    except Exception as e:
+        # pyvisa-py raises a plain Exception when a TCPIP SOCKET open times out.
+        open_timeout = type(e) is Exception and e.args == (f"could not connect: {StatusCode.error_timeout}",)
+        if not (isinstance(e, (OSError, VisaIOError)) or open_timeout):
+            raise
         pytest.skip(f"Skipping tests: could not connect to S2 Control Software at {addr} ({e})")
 
     try:
