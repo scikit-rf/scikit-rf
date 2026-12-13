@@ -9,6 +9,7 @@
 
 
     network
+    parameters
     frequency
     networkSet
     plotting
