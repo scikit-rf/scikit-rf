@@ -302,6 +302,11 @@ class Network:
 
     Use ``ntwk.z.copy()`` on its own when you only need an array you can modify.
 
+    The same holds for every other computed array: :attr:`s_traveling`,
+    :attr:`s_power`, :attr:`s_pseudo`, :attr:`s_invert`, and the component
+    properties such as ``s_db``, ``s_re`` or ``z_mag``. Only :attr:`s` itself
+    is writable in place.
+
     =====================  =============================================
     Property               Meaning
     =====================  =============================================
@@ -1064,7 +1069,9 @@ class Network:
 
     def attribute(self, prop_name: PrimaryPropertiesT, conversion: ComponentFuncT) -> np.ndarray:
         prop = getattr(self, prop_name)
-        return self.COMPONENT_FUNC_DICT[conversion](prop)
+        # computed, so read-only like z, y, ...; np.real and np.imag return
+        # views, so copy first rather than lock s itself through the view
+        return _read_only(np.array(self.COMPONENT_FUNC_DICT[conversion](prop)))
 
     # PRIMARY PROPERTIES
     @property
@@ -1124,6 +1131,19 @@ class Network:
         if self._port_names is not None and len(self._port_names) != self.nports:
             self._port_names = None
 
+    def _s_as(self, s_def: SdefT) -> np.ndarray:
+        """Return the s-parameters with the given definition, read-only.
+
+        :func:`s2s` returns the stored ``s`` itself when nothing needs
+        converting (same definition, or all-real ``z0``). Copy it then, so that
+        making the result read-only does not make :attr:`s` read-only too, and
+        so that whether an in-place write sticks no longer depends on ``z0``.
+        """
+        s = s2s(self._s, self.z0, s_def, self.s_def)
+        if np.may_share_memory(s, self._s):
+            s = s.copy()
+        return _read_only(s)
+
     @property
     def s_traveling(self) -> np.ndarray:
         """
@@ -1145,7 +1165,7 @@ class Network:
         ----------
         .. [#] http://en.wikipedia.org/wiki/Scattering_parameters
         """
-        return s2s(self._s, self.z0, 'traveling', self.s_def)
+        return self._s_as('traveling')
 
     @s_traveling.setter
     def s_traveling(self, s) -> np.ndarray:
@@ -1172,7 +1192,7 @@ class Network:
         ----------
         .. [#] http://en.wikipedia.org/wiki/Scattering_parameters
         """
-        return s2s(self._s, self.z0, 'power', self.s_def)
+        return self._s_as('power')
 
     @s_power.setter
     def s_power(self, s) -> np.ndarray:
@@ -1199,7 +1219,7 @@ class Network:
         ----------
         .. [#] http://en.wikipedia.org/wiki/Scattering_parameters
         """
-        return s2s(self._s, self.z0, 'pseudo', self.s_def)
+        return self._s_as('pseudo')
 
     @s_pseudo.setter
     def s_pseudo(self, s) -> np.ndarray:
@@ -1441,7 +1461,7 @@ class Network:
         t
         a
         """
-        return 1 / self.s
+        return _read_only(1 / self.s)
 
     @s_invert.setter
     def s_invert(self, value: np.ndarray) -> NoReturn:
