@@ -2,7 +2,7 @@
 .. currentmodule:: skrf.frequency
 
 ========================================
-frequency (:mod:`skrf.frequency`)
+:mod:`frequency <skrf.frequency>`
 ========================================
 
 Provides a frequency object and related functions.
@@ -298,7 +298,7 @@ class Frequency:
         elif len(self.f) == len(other.f) == 0:
             return True
         else:
-            return (max(abs(self.f-other.f)) < ZERO)
+            return bool(np.max(np.abs(self.f - other.f)) < ZERO)
 
     def __ne__(self,other: object) -> bool:
         return (not self.__eq__(other))
