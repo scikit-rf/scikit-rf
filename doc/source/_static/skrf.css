@@ -609,3 +609,17 @@ html:not(.dark) .yue img.sk-dark-only {
   color: var(--sk-link-hover);
   text-decoration: underline;
 }
+
+/* "Join us on Matrix chat" line under the landing page intro */
+.sk-matrix-chat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  font-weight: bold;
+}
+.sk-matrix-chat svg {
+  width: 1.4em;
+  height: 1.4em;
+  flex: none;
+}
