@@ -614,7 +614,9 @@ html:not(.dark) .yue img.sk-dark-only {
 .sk-matrix-chat {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5em;
+  font-weight: bold;
 }
 .sk-matrix-chat svg {
   width: 1.4em;
