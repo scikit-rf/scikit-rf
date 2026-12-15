@@ -236,15 +236,16 @@ class FrequencyTestCase(unittest.TestCase):
         freq = rf.Frequency.from_f(np.arange(5) * 1e9, unit="Hz")
         t = freq._t_padded(n=8, bandpass=False)
         expected = np.array([-500, -375, -250, -125, 0, 125, 250, 375]) * 1e-12
-        np.testing.assert_allclose(t, expected)
+        np.testing.assert_allclose(t, expected, rtol=1e-12, atol=0)
+        self.assertEqual(t[4], 0.0)
 
         network = rf.Network(frequency=freq, s=np.ones(5))
         t_imp, h = network.impulse_response(window=None, n=8)
-        np.testing.assert_allclose(t_imp, expected)
+        np.testing.assert_allclose(t_imp, expected, rtol=1e-12, atol=0)
         self.assertEqual(t_imp[np.argmax(h)], 0.0)
 
         t_step, _ = network.step_response(window=None, n=8)
-        np.testing.assert_allclose(t_step, expected)
+        np.testing.assert_array_equal(t_step, t_imp)
 
 suite = unittest.TestLoader().loadTestsFromTestCase(FrequencyTestCase)
 unittest.TextTestRunner(verbosity=2).run(suite)

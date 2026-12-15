@@ -634,9 +634,7 @@ class Frequency:
             n = n if bandpass else n * 2 - 1
 
         dt = 1 / (n * self.step)
-        t_start = -(n // 2) * dt
-        t_stop = ((n - 1) // 2) * dt
-        return np.linspace(t_start, t_stop, num=n, endpoint=True)
+        return (np.arange(n) - n // 2) * dt
 
     @property
     def t(self) -> np.ndarray:
