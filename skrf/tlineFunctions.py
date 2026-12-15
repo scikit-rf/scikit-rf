@@ -1137,8 +1137,11 @@ def extract_line_parameters(ntwk: "Network", length: float | None = None) -> tup
 
     The network must be a 2-port of a uniform, reciprocal and symmetric
     transmission line, whose reference planes are at the two ends of the line
-    (no connectors, launches or other transitions). The ABCD parameters of such
-    a line are
+    (no connectors, launches or other transitions). A measured line behind
+    connectors gives a wrong :math:`Z_0`, because the transitions transform the
+    impedance; de-embed them first, or use :func:`extract_gamma_two_lines` with
+    two lines of different length behind the same transitions to get
+    :math:`\gamma`. The ABCD parameters of such a line are
 
     .. math::
 
