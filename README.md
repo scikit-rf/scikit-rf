@@ -34,14 +34,8 @@ If you have [installed conda](https://docs.conda.io/projects/conda/en/latest/use
 conda install -c conda-forge scikit-rf
 ```
 
-**scikit-rf** includes standalone gui applications which can be installed and used like this
-```Shell
-# Install the additional dependencies for the gui applications
-python -m pip install scikit-rf[plot,visa]
-# Run the apps
-data-grabber # Run the data-grabber application
-multiline-trl # Run the multiline-trl application
-```
+See [Related Apps](https://scikit-rf.readthedocs.io/en/latest/related_apps.html) for standalone tools such as
+Data Grabber and Multiline TRL, which are distributed separately from scikit-rf.
 
 ## Questions or comments? Ask the Community
 
