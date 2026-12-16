@@ -93,7 +93,7 @@ def read_pna_csv(filename, *args, **kwargs) -> tuple[str, str, np.ndarray]:
 
     Examples
     --------
-    >>> header, comments, data = rf.read_pna_csv('myfile.csv')
+    >>> header, comments, data = rf.io.csv.read_pna_csv('myfile.csv')
     """
     warn("deprecated", DeprecationWarning, stacklevel=2)
     with open(filename) as fid:

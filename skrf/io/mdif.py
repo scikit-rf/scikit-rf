@@ -49,12 +49,12 @@ class Mdif:
     --------
     From filename
 
-    >>> m = rf.Mdif('network.mdf')
+    >>> m = rf.io.Mdif('network.mdf')
 
     From file-object
 
-    >>> file = open('network.mdf')
-    >>> m = rf.Mdif(file)
+    >>> with open('network.mdf') as file:
+    ...     m = rf.io.Mdif(file)
 
     List of named parameters defined in the MDIF file
 
@@ -66,7 +66,7 @@ class Mdif:
 
     Using the data as a `NetworkSet` allows you to select a set of Networks
     from their named parameter values or interpolating between Networks.
-    See `skrf.networkset.NetworkSet`.
+    See `skrf.networkSet.NetworkSet`.
 
     """
 

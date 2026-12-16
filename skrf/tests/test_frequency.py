@@ -201,6 +201,19 @@ class FrequencyTestCase(unittest.TestCase):
         with self.assertRaises(AttributeError):
             a.stop = 10
 
+    def test_round_to(self):
+        freq = rf.Frequency.from_f([0.1, 1.2, 3.5], unit='Hz')
+        freq.round_to('Hz')
+        np.testing.assert_allclose(freq.f, [0, 1, 4])
+
+        freq = rf.Frequency.from_f([1.4e6, 2.6e6], unit='Hz')
+        freq.round_to('MHz')
+        np.testing.assert_allclose(freq.f, [1e6, 3e6])
+
+        freq = rf.Frequency.from_f([12, 18], unit='Hz')
+        freq.round_to(5)
+        np.testing.assert_allclose(freq.f, [10, 20])
+
     def test_frequency_math(self):
         from operator import add, floordiv, mod, mul, sub, truediv
 
