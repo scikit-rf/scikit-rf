@@ -2611,6 +2611,14 @@ class TRL(EightTerm):
         This implementation inherits from :class:`EightTerm`. dont
         forget to pass switch_terms.
 
+        Although multiple lines can be supplied, this is not the NIST or TUG
+        multiline algorithm and it does not combine the lines to extend the
+        usable bandwidth. Each line is solved individually and the solutions
+        are passed as standards to :class:`EightTerm`. Line combinations whose
+        phase responses overlap can therefore make the calibration
+        ill-conditioned. For wideband multiline calibration, use
+        :class:`NISTMultilineTRL` or :class:`TUGMultilineTRL` instead.
+
 
         Parameters
         ----------
