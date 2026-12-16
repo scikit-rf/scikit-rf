@@ -415,8 +415,7 @@ class NetworkTestCase(unittest.TestCase):
             tps = 1. / spb[i] / data_rate
             num_points = spb[i] * num_taps[i]
             # Frequency terms should NOT contain Nyquist frequency if number of points is odd
-            inc_nyq = True if num_points % 2 == 0 else False
-            freq = np.linspace(0, 1. / 2 / tps, num_points // 2 + 1, endpoint=inc_nyq)
+            freq = np.fft.rfftfreq(num_points, d=tps)
 
             dut = self.ntwk1.copy()
             freq_valid = freq[np.logical_and(freq >= dut.f[0], freq <= dut.f[-1])]
@@ -426,11 +425,29 @@ class NetworkTestCase(unittest.TestCase):
             t, y = dut_dc.s21.impulse_response(n=num_points)
             self.assertEqual(len(t), num_points)
             self.assertEqual(len(y), num_points)
-            self.assertTrue(np.isclose(t[1] - t[0], tps))
+            np.testing.assert_allclose(np.diff(t), tps, rtol=1e-9, atol=0)
             t, y = dut_dc.s21.step_response(n=num_points)
             self.assertEqual(len(t), num_points)
             self.assertEqual(len(y), num_points)
-            self.assertTrue(np.isclose(t[1] - t[0], tps))
+            np.testing.assert_allclose(np.diff(t), tps, rtol=1e-9, atol=0)
+
+    def test_time_transform_zero_delay(self):
+        df = 1e9
+        for n in (8, 9, 64, 65):
+            expected_t = np.fft.fftshift(np.fft.fftfreq(n, df))
+            for bandpass in (False, True):
+                with self.subTest(n=n, bandpass=bandpass):
+                    npoints = n if bandpass else n // 2 + 1
+                    freq = rf.Frequency.from_f(np.arange(npoints) * df, unit='Hz')
+                    netw = rf.Network(frequency=freq, s=np.ones(npoints))
+
+                    t, y = netw.impulse_response(window=None, n=n, bandpass=bandpass)
+                    np.testing.assert_allclose(t, expected_t, rtol=1e-12, atol=0)
+                    self.assertEqual(t[np.argmax(np.abs(y))], 0)
+
+                    if not bandpass:
+                        t_step, _ = netw.step_response(window=None, n=n)
+                        np.testing.assert_array_equal(t_step, t)
 
     def test_impulse_response_dirac(self):
         """
