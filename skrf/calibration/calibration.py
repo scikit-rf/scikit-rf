@@ -2109,30 +2109,69 @@ class TwoPortOnePath(TwelveTerm):
         self._coefs = out_coefs
 
     def apply_cal(self, ntwk_tuple):
-        """
-        apply the calibration to a measurement.
+        r"""
+        Apply the calibration to a measurement of a DUT.
 
-        Notes
-        -----
-        Full correction is possible given you have measured your DUT
-        in both orientations. Meaning, you have measured the device,
-        then physically flipped the device and made a second measurement.
+        A two port one path VNA drives only the source port, so one
+        measurement of a 2-port DUT holds its reflection at the source
+        port and its transmission from the source port to the other
+        (passive) port. How much of the DUT can be corrected depends on
+        what is passed:
 
-        This tuple of 2-port Networks is what is meant by
-        (forward,reverse), in the docstring below
+        * A tuple ``(forward, reverse)``: the DUT measured, then
+          physically flipped and measured again. The reverse
+          measurement gives the parameters of the other direction, and
+          both are combined into one composite measurement that is fully
+          corrected with the twelve term model (:class:`TwelveTerm`).
+        * A single Network: the measurement is only partially corrected,
+          with the enhanced response correction (see
+          :class:`EnhancedResponse`). For ``source_port=1``, with the
+          forward error terms directivity :math:`e_{00}`, source match
+          :math:`e_{11}`, reflection tracking :math:`e_{10}e_{01}`,
+          transmission tracking :math:`e_{10}e_{32}` and isolation
+          :math:`e_{30}`, it computes
 
-        If you pass a single 2-port Network, then the measurement will
-        only be partially corrected using what is known as the
-        `EnhancedResponse` calibration.
+          .. math::
+
+              S_{11} = \frac{m_{11} - e_{00}}{e_{10}e_{01} + e_{11}(m_{11} - e_{00})}
+
+              S_{21} = \frac{m_{21} - e_{30}}{e_{10}e_{32}} \left(1 - e_{11}S_{11}\right)
+
+          where :math:`m` is the raw measurement (and likewise for
+          ``source_port=2``, with the ports swapped). This removes the
+          source match error but not the load match of the passive port,
+          so it is exact only if the DUT does not see that load match
+          (for example :math:`S_{12} = S_{22} = 0`, or a perfect load
+          match :math:`e_{22} = 0` at the receiving port); otherwise its
+          accuracy depends on the match at the passive side. The unmeasured :math:`S_{22}` and
+          :math:`S_{12}` (:math:`S_{11}` and :math:`S_{21}` for
+          ``source_port=2``) are set to 0 in the result, and a
+          ``UserWarning`` is issued.
 
         Parameters
         ----------
-        network_tuple: tuple, or Network
-            tuple of 2-port Networks in order (forward, reverse) OR
-            a single 2-port Network.
+        ntwk_tuple : tuple or list of :class:`~skrf.network.Network`, or :class:`~skrf.network.Network`
+            Raw measurement(s) of the 2-port DUT: either the two
+            measurements ``(forward, reverse)``, made with the DUT in its
+            normal orientation and then flipped, or a single measurement.
+            In each Network only the parameters measured from the source
+            port are used.
 
+        Returns
+        -------
+        caled : :class:`~skrf.network.Network`
+            The corrected DUT. For a single measurement, the parameters
+            of the unmeasured direction are 0.
 
+        Warns
+        -----
+        UserWarning
+            If a single measurement is given, as its correction is partial.
 
+        See Also
+        --------
+        EnhancedResponse
+        TwelveTerm.apply_cal
         """
         if isinstance(ntwk_tuple,tuple) or isinstance(ntwk_tuple,list):
             f,r = ntwk_tuple[0].copy(), ntwk_tuple[1].copy()
