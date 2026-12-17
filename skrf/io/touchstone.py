@@ -663,7 +663,17 @@ class Touchstone:
 
         if self.parameter in ["g", "h", "y", "z"]:
             if self.version == "1.0":
-                self.s = self.s * self.z0[:,:, None]
+                # Touchstone 1.x stores Z, Y, H, G normalized to R:
+                # z = Z/R, y = Y*R, h11 = H11/R, h22 = H22*R, g11 = G11*R, g22 = G22/R
+                r = self.z0[:, :, None]
+                if self.parameter == "z":
+                    self.s = self.s * r
+                elif self.parameter == "y":
+                    self.s = self.s / r
+                else:
+                    sign = 1 if self.parameter == "h" else -1
+                    self.s[:, 0, 0] *= r[:, 0, 0] ** sign
+                    self.s[:, 1, 1] /= r[:, 1, 0] ** sign
 
             func_name = f"{self.parameter}2s"
             from .. import network

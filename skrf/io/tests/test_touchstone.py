@@ -266,6 +266,22 @@ class TouchstoneTestCase(unittest.TestCase):
         with pytest.warns(UserWarning, match="Expected 2 or 4 values"):
             Touchstone(stream)
 
+    def test_v1_normalized_parameters(self):
+        """Touchstone 1.x Z/Y/H/G data are normalized to R: Y = y / R, H11 = h11 * R, ..."""
+        # 2-port: series 25 ohm resistor followed by a shunt 100 ohm resistor
+        # Z = [[125, 100], [100, 100]] ohm
+        z = np.array([[125., 100.], [100., 100.]])
+        y = np.linalg.inv(z)
+        h = np.array([[25., 1.], [-1., 1 / 100]])
+        g = np.linalg.inv(h)
+        r = 50.
+        normalized = {"Z": z / r, "Y": y * r,
+                      "H": h * [[1 / r, 1], [1, r]], "G": g * [[r, 1], [1, 1 / r]]}
+        for param, data in normalized.items():
+            values = " ".join(f"{v:.15g} 0" for v in data.T.ravel())  # 2-port v1 order: 11 21 12 22
+            ntwk = Network.from_string(f"# GHz {param} RI R {r}\n1 {values}\n", name="x.s2p")
+            np.testing.assert_allclose(ntwk.z[0], z, err_msg=param)
+
     def test_read_zipped_touchstones(self):
         file = ZipFile(os.path.join(self.test_dir, "ntwk_zip.zip"))
         ntwk1 = Network(os.path.join(self.test_dir, "ntwk1.s2p"))
