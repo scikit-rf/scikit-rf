@@ -129,3 +129,10 @@ def test_generated_violin_plots(ntwk_set_zip: NetworkSet, generated_functions: s
     else:
         with pytest.raises(NotImplementedError):
             fig = ntwk_set_zip.plot_violin(generated_functions)
+
+def test_shade_bands():
+    import matplotlib.pyplot as plt
+
+    _, ax = plt.subplots()
+    rf.plotting.shade_bands([1, 2, 4], y_range=(0, 1), alpha=.2)
+    assert len(ax.collections) == 2

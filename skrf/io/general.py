@@ -135,7 +135,7 @@ def read(file, *args, **kwargs):
     --------
     >>> n = rf.Network(f=[1,2,3],s=[1,1,1],z0=50)
     >>> n.write('my_ntwk.ntwk')
-    >>> n_2 = rf.read('my_ntwk.ntwk')
+    >>> n_2 = rf.io.read('my_ntwk.ntwk')
 
     See Also
     --------
@@ -214,15 +214,15 @@ def write(file, obj, overwrite = True):
     Convert a touchstone file to a pickled Network,
 
     >>> n = rf.Network('my_ntwk.s2p')
-    >>> rf.write('my_ntwk',n)
-    >>> n_red = rf.read('my_ntwk.ntwk')
+    >>> rf.io.write('my_ntwk',n)
+    >>> n_red = rf.io.read('my_ntwk.ntwk')
 
     Writing a list of different objects
 
     >>> n = rf.Network('my_ntwk.s2p')
-    >>> ns = rf.NetworkSet([n,n,n])
-    >>> rf.write('out',[n,ns])
-    >>> n_red = rf.read('out.p')
+    >>> ns = rf.networkSet.NetworkSet([n,n,n])
+    >>> rf.io.write('out',[n,ns])
+    >>> n_red = rf.io.read('out.p')
 
     See Also
     --------
@@ -273,7 +273,7 @@ def read_all(dir: str | Path = '.', sort = True, contains = None, f_unit = None,
         if not None, only files containing this substring will be loaded
     f_unit : ['hz','khz','mhz','ghz','thz']
         for all :class:`~skrf.network.Network` objects, set their
-        frequencies's :attr:`~skrf.frequency.Frequency.f_unit`
+        frequency's :attr:`~skrf.frequency.Frequency.unit`
     obj_type : str
         Name of skrf object types to read (ie 'Network')
     files : list, optional
@@ -290,21 +290,15 @@ def read_all(dir: str | Path = '.', sort = True, contains = None, f_unit = None,
 
     Examples
     --------
-    >>> rf.read_all('skrf/data/')
-    {'delay_short': 1-Port Network: 'delay_short',  75-110 GHz, 201 pts, z0=[ 50.+0.j],
-    'line': 2-Port Network: 'line',  75-110 GHz, 201 pts, z0=[ 50.+0.j  50.+0.j],
-    'ntwk1': 2-Port Network: 'ntwk1',  1-10 GHz, 91 pts, z0=[ 50.+0.j  50.+0.j],
-    'one_port': one port Calibration: 'one_port', 500-750 GHz, 201 pts, 4-ideals/4-measured,
-    ...
+    >>> from pathlib import Path
+    >>> data = Path(rf.data.pwd)
+    >>> rf.io.read_all(data, contains='wr1p5')
+    {'wr1p5,line': 2-Port Network: 'wr1p5,line',  500.0-750.0 GHz, 201 pts, z0=[50.+0.j 50.+0.j],
+    'wr1p5,short': 1-Port Network: 'wr1p5,short',  500.0-750.0 GHz, 201 pts, z0=[50.+0.j]}
 
-    >>> rf.read_all('skrf/data/', obj_type = 'Network')
-    {'delay_short': 1-Port Network: 'delay_short',  75-110 GHz, 201 pts, z0=[ 50.+0.j],
-    'line': 2-Port Network: 'line',  75-110 GHz, 201 pts, z0=[ 50.+0.j  50.+0.j],
-    'ntwk1': 2-Port Network: 'ntwk1',  1-10 GHz, 91 pts, z0=[ 50.+0.j  50.+0.j],
-
-    >>> rf.read_all(files = ['skrf/data/delay_short.s1p', 'skrf/data/line.s2p'], obj_type = 'Network')
-    {'delay_short': 1-Port Network: 'delay_short',  75-110 GHz, 201 pts, z0=[ 50.+0.j],
-    'line': 2-Port Network: 'line',  75-110 GHz, 201 pts, z0=[ 50.+0.j  50.+0.j]}
+    >>> rf.io.read_all(files = [str(data / 'delay_short.s1p'), str(data / 'line.s2p')], obj_type = 'Network')
+    {'delay_short': 1-Port Network: 'delay_short',  75.0-110.0 GHz, 201 pts, z0=[50.+0.j],
+    'line': 2-Port Network: 'line',  75.0-110.0 GHz, 201 pts, z0=[50.+0.j 50.+0.j]}
 
     See Also
     ----------
@@ -416,9 +410,9 @@ def write_all(dict_objs, dir='.', *args, **kwargs):
     --------
     Writing a diction of different skrf objects
 
-    >>> from skrf.data import line, short
+    >>> from skrf.data import one_port_cal, ring_slot
     >>> d = {'ring_slot':ring_slot, 'one_port_cal':one_port_cal}
-    >>> rf.write_all(d)
+    >>> rf.io.write_all(d)
 
     """
     if not os.path.exists('.'):
@@ -474,7 +468,8 @@ def save_sesh(dict_objs, file='skrfSesh.p', module='skrf', exclude_prefix='_'):
     --------
     Write out all skrf objects in current namespace.
 
-    >>> rf.write_all(locals(), 'mysesh.p')
+    >>> ntwk = rf.Network('my_ntwk.s2p')
+    >>> rf.io.general.save_sesh(locals(), 'mysesh.p')
 
 
     """
@@ -523,7 +518,7 @@ def load_all_touchstones(dir = '.', contains=None, f_unit=None):
 
     Examples
     ----------
-    >>> ntwk_dict = rf.load_all_touchstones('.', contains ='20v')
+    >>> ntwk_dict = rf.io.load_all_touchstones('.', contains ='20v')
 
     See Also
     -----------

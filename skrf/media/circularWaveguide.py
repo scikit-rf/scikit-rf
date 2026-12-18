@@ -99,7 +99,7 @@ class CircularWaveguide(Media):
     electric conductors.
 
     >>> freq = rf.Frequency(88, 110, 101, 'ghz')
-    >>> rf.CircularWaveguide(freq, r=0.5 * 2.39e-3)
+    >>> rf.media.CircularWaveguide(freq, r=0.5 * 2.39e-3)
 
     """
     def __init__(self, frequency: Frequency | None = None,
@@ -281,8 +281,9 @@ class CircularWaveguide(Media):
 
         Examples
         ---------
+        >>> wg = rf.media.CircularWaveguide(rf.Frequency(88, 110, 101, 'GHz'), r=0.5 * 2.39e-3)
         >>> wg.rho = 2.8e-8
-        >>> wg.rho = 2.8e-8 * ones(len(wg.frequency))
+        >>> wg.rho = 2.8e-8 * np.ones(len(wg.frequency))
         >>> wg.rho = 'al'
         >>> wg.rho = 'aluminum'
         """
