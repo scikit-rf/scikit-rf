@@ -30,6 +30,19 @@ from ..frequency import Frequency
 from ..network import Network, connect, impedance_mismatch, innerconnect
 
 
+def _renamed_n_ports(nports: int, kwargs: dict) -> int:
+    """
+    Return `nports`, or the value of its deprecated name `n_ports` if that is in `kwargs`.
+
+    `n_ports` is removed from `kwargs`, since :class:`~skrf.network.Network` silently ignores unknown arguments.
+    """
+    if 'n_ports' not in kwargs:
+        return nports
+    warnings.warn("The parameter `n_ports` is deprecated and will be removed in a future version. "
+                  "Use `nports` instead.", FutureWarning, stacklevel=3)
+    return kwargs.pop('n_ports')
+
+
 class Media(ABC):
     """
     Abstract Base Class for a single mode on a transmission line media.
@@ -1644,7 +1657,7 @@ class Media(ABC):
     ## Noisy Networks
 
     def white_gaussian_polar(self, phase_dev: Number, mag_dev: Number,
-                             n_ports: int = 1, **kwargs) -> Network:
+                             nports: int = 1, **kwargs) -> Network:
         r"""
         Complex zero-mean gaussian white-noise network.
 
@@ -1654,13 +1667,16 @@ class Media(ABC):
         This 'noise' network can be added to networks to simulate
         additive noise.
 
+        .. deprecated:: 3.0
+            The parameter `n_ports` has been renamed to `nports`.
+
         Parameters
         ----------
         phase_mag : number
             standard deviation of magnitude
         phase_dev : number
             standard deviation of phase
-        n_ports : int
+        nports : int
             number of ports.
         \*\*kwargs : passed to :class:`~skrf.network.Network`
             initializer
@@ -1670,7 +1686,8 @@ class Media(ABC):
         result : :class:`~skrf.network.Network` object
             a noise network
         """
-        shape = (self.frequency.npoints, n_ports,n_ports)
+        nports = _renamed_n_ports(nports, kwargs)
+        shape = (self.frequency.npoints, nports,nports)
         phase_rv = scipy.stats.norm(loc=0, scale=phase_dev).rvs(size = shape)
         mag_rv = scipy.stats.norm(loc=0, scale=mag_dev).rvs(size = shape)
 
@@ -1679,7 +1696,7 @@ class Media(ABC):
         result.s = mag_rv*np.exp(1j*phase_rv)
         return result
 
-    def random(self, n_ports: int = 1, reciprocal: bool = False, matched: bool = False,
+    def random(self, nports: int = 1, reciprocal: bool = False, matched: bool = False,
                symmetric: bool = False, rng: None | np.random.Generator = None,
                **kwargs) -> Network:
         r"""
@@ -1688,9 +1705,12 @@ class Media(ABC):
         Creates a n-port network whose s-matrix is filled with random
         complex numbers. Optionally, result can be matched or reciprocal.
 
+        .. deprecated:: 3.0
+            The parameter `n_ports` has been renamed to `nports`.
+
         Parameters
         ----------
-        n_ports : int
+        nports : int
             number of ports.
         reciprocal : bool
             makes s-matrix symmetric ($S_{mn} = S_{nm}$)
@@ -1711,22 +1731,23 @@ class Media(ABC):
         result : :class:`~skrf.network.Network` object
                 the network
         """
-        result = self.match(nports = n_ports, **kwargs)
-        result.s = mf.rand_c(self.frequency.npoints, n_ports,n_ports, rng=rng)
+        nports = _renamed_n_ports(nports, kwargs)
+        result = self.match(nports = nports, **kwargs)
+        result.s = mf.rand_c(self.frequency.npoints, nports,nports, rng=rng)
         result.port_modes = np.array(["S"] * result.nports)
-        if reciprocal and n_ports>1:
-            for m in range(n_ports):
-                for n in range(n_ports):
+        if reciprocal and nports>1:
+            for m in range(nports):
+                for n in range(nports):
                     if m>n:
                         result.s[:,m,n] = result.s[:,n,m]
         if symmetric:
-            for m in range(n_ports):
-                for n in range(n_ports):
+            for m in range(nports):
+                for n in range(nports):
                     if m==n:
                         result.s[:,m,n] = result.s[:,0,0]
         if matched:
-            for m in range(n_ports):
-                for n in range(n_ports):
+            for m in range(nports):
+                for n in range(nports):
                     if m==n:
                         result.s[:,m,n] = 0
 
