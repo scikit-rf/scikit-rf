@@ -6688,6 +6688,24 @@ def _regularize_inplace(z : ComplexArray, epsilon : float=1e-7) -> ComplexArray:
     z[zero_idx] = .5*(epsilon * np.exp(np.angle(z[zero_idx])*1j)+z[zero_idx])
     return z
 
+def _quadratic_roots(a: ComplexArray, b: ComplexArray, c: ComplexArray) -> tuple[ComplexArray, ComplexArray]:
+    """
+    Solve a*x**2 + b*x + c = 0 without cancellation between b and the square root.
+
+    Returns the roots in the order (-b - sqrt(D))/(2*a), (-b + sqrt(D))/(2*a), with D = b**2 - 4*a*c.
+    When 4*a*c is small compared to b**2, one of these subtracts two nearly equal numbers. Only the other
+    root is computed from the formula, the cancelling one follows from the product of the roots, c/a.
+    """
+    sqrtD = np.sqrt(b*b - 4*a*c)
+    minus_is_safe = (np.conj(b)*sqrtD).real >= 0
+    q = -(b + np.where(minus_is_safe, sqrtD, -sqrtD))/2
+
+    safe = q/a
+    # q is zero only if b = 0 and a*c = 0. For c = 0 both roots are then zero.
+    other = np.divide(c, q, out=np.zeros_like(q), where=q != 0)
+
+    return np.where(minus_is_safe, safe, other), np.where(minus_is_safe, other, safe)
+
 def determine_reflect(thru_m, reflect_m, line_m, reflect_approx=None,
                      line_approx=None, return_all=False):
     """
@@ -6740,15 +6758,13 @@ def determine_reflect(thru_m, reflect_m, line_m, reflect_approx=None,
     a = tt[:,1,0]
     b = tt[:,1,1]-tt[:,0,0]
     c = -tt[:,0,1]
-    sqrtD = sqrt(b*b-4*a*c)
 
     # The variables a, b, c define a quadratic equation for which the solutions sol1 and sol2 correspond to the
     # ratios (r11/r21) and (r12/r22) from equations (30) and (31) in the paper
     # The quadratic equation has solutions sol1 = (-b-sqrt(b*b-4*a*c))/(2*a), sol2 = (-b+sqrt(b*b-4*a*c))/(2*a)
     # For a=0 these become degenerate. Also the consecutive equations for x1 and x2 contain singularities for a=0 or c=0
 
-    sol1 = (-b-sqrtD)/(2*a)
-    sol2 = (-b+sqrtD)/(2*a)
+    sol1, sol2 = _quadratic_roots(a, b, c)
 
     # equation (32)
     x1 = (tt[:,1,0]*sol1 + tt[:,1,1])/(tt[:,0,1]/sol2 + tt[:,0,0])
