@@ -875,8 +875,10 @@ def from_json_string(obj_string):
         A Network object, rebuilt from JSON.
     """
     obj = json.loads(obj_string)
-    ntwk = Network()
-    ntwk.variables = obj['variables']
+    ntwk = Network(s_def=obj.get('s_def'))
+    # only a Network read from a Touchstone file has comment variables
+    if 'variables' in obj:
+        ntwk.variables = obj['variables']
     ntwk.name = obj['name']
     ntwk.comments = obj['comments']
     ntwk.z0 = np.array(obj['_z0'])[..., 0] + np.array(obj['_z0'])[..., 1] * 1j  # recreate complex numbers

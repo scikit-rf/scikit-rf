@@ -156,6 +156,19 @@ class IOTestCase(unittest.TestCase):
         self.assertEqual(actual.port_names, given.port_names)
         self.assertEqual(actual.variables, given.variables)
 
+    def test_json_roundtrip_network_built_in_code(self):
+        given = rf.media.DefinedGammaZ0(self.freq).line(30, 'deg', name='line')
+        actual = rf.io.general.from_json_string(rf.io.general.to_json_string(given))
+        self.assertEqual(actual, given)
+        self.assertEqual(actual.name, given.name)
+
+    def test_json_roundtrip_s_def(self):
+        given = rf.Network(frequency=self.freq, s=np.full((len(self.freq), 2, 2), 0.2 + 0.1j),
+                           z0=[20 + 10j, 50], s_def='pseudo')
+        actual = rf.io.general.from_json_string(rf.io.general.to_json_string(given))
+        self.assertEqual(actual.s_def, 'pseudo')
+        np.testing.assert_allclose(actual.z, given.z)
+
     def test_touchstone_get_comment_variables(self):
         """
         Tests if comments are parsed correctly with get_comment_variables() method.
