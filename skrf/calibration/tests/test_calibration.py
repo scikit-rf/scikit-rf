@@ -229,6 +229,29 @@ class DetermineTest(unittest.TestCase):
         r = determine_reflect(thru, two_port_reflect(short, short), line)
         np.testing.assert_array_almost_equal( r.s, short.s)
 
+    def test_determine_reflect_well_matched_error_boxes(self):
+        # with nearly matched error boxes, one root of the quadratic equation suffers from cancellation, see gh-1530
+        freq = rf.Frequency(1, 10, 11, unit='GHz')
+        medium = DefinedGammaZ0(freq, z0=50, gamma=1j*freq.w/3e8)
+        rng = np.random.default_rng(0)
+
+        def error_box():
+            box = medium.match(nports=2)
+            phase = np.exp(2j*np.pi*rng.random((3, freq.npoints)))
+            box.s[:, 0, 0] = 1e-6*phase[0]
+            box.s[:, 1, 1] = 1e-6*phase[1]
+            box.s[:, 0, 1] = box.s[:, 1, 0] = 0.9*phase[2]
+            return box
+
+        X, Y = error_box(), error_box()
+        thru = medium.thru()
+        line = medium.line(80, 'deg')
+        reflect = medium.load(-0.9 + 0.1j)
+
+        r = determine_reflect(X**thru**Y, X**two_port_reflect(reflect, reflect)**Y, X**line**Y,
+                              reflect_approx=reflect, line_approx=line)
+        np.testing.assert_allclose(r.s, reflect.s, rtol=0, atol=1e-14)
+
 class ComputeSwitchTermsTest(unittest.TestCase):
     '''
     test the indirect method of computing the switch terms
@@ -1939,36 +1962,30 @@ def test_lrrm_short_thru(thru_length, match_fit):
     np.testing.assert_allclose(cal.solved_l, inductance, rtol=1e-6, atol=1e-16)
 
 
-def test_lrrm_reactance_roots():
-    # Two distinct real roots, a linear equation, and a repeated zero root.
-    roots = LRRM._reactance_roots(np.array([1., 1., 0., 1.]),
-                                 np.array([-3., 3., 2., 0.]),
-                                 np.array([2., 2., -8., 0.]))
-    np.testing.assert_allclose(roots, [[2, -1, 4, 0], [1, -2, 4, 0]])
-
-    # Keep the original +sqrt root first, including when b is signed zero.
-    roots = LRRM._reactance_roots(np.array([1., 1.]), np.array([0., -0.]),
-                                 np.array([-1., -1.]))
-    np.testing.assert_allclose(roots, [[1, 1], [-1, -1]])
-
-    # A direct quadratic formula loses the smaller root to cancellation.
-    roots = LRRM._reactance_roots(np.array([1e-20]), np.array([-1.]), np.array([1.]))
-    np.testing.assert_allclose(np.sort(roots, axis=0).ravel(), [1., 1e20])
+def lrrm_with_ideal_boxes(thru, open_reflect):
+    media = DefinedGammaZ0(thru.frequency, z0=50, gamma=1j*thru.frequency.w/3e8)
+    short, match = media.short(), media.match()
+    opened = media.load(open_reflect)
+    ideals = [thru] + [two_port_reflect(load, load) for load in [short, media.open(), match]]
+    measured = [thru, two_port_reflect(short, short),
+                two_port_reflect(opened, opened), two_port_reflect(match, opened)]
+    return LRRM(measured=measured, ideals=ideals, switch_terms=(match, match), match_fit='none')
 
 
 def test_lrrm_reactance_negative_discriminant():
+    # An open with gain and a thru near 90 degrees leave no real solution for the match reactance.
+    frequency = rf.Frequency(10, 10, 1, unit='GHz')
+    thru = DefinedGammaZ0(frequency, z0=50, gamma=1j*frequency.w/3e8).line(80, 'deg')
     with pytest.warns(UserWarning, match='Load inductance determination failed'):
-        roots = LRRM._reactance_roots(np.array([1., 1., -1., 1.]),
-                                     np.array([2., 0., 2., -3.]),
-                                     np.array([2., 1., -2., 2.]))
-    np.testing.assert_allclose(roots, [[-1, 0, 1, 2], [-1, 0, 1, 1]])
+        lrrm_with_ideal_boxes(thru, 1.05).run()
 
 
-@pytest.mark.parametrize('constant', [0., 1.])
-def test_lrrm_degenerate_reactance(constant):
-    # The all-zero equation is underdetermined; a nonzero constant has no root.
+def test_lrrm_degenerate_reactance():
+    # With a flush thru and a purely resistive open, the reactance drops out of the equation.
+    frequency = rf.Frequency(10, 10, 1, unit='GHz')
+    thru = DefinedGammaZ0(frequency, z0=50, gamma=1j*frequency.w/3e8).thru()
     with pytest.raises(ValueError, match='reactance equation is degenerate'):
-        LRRM._reactance_roots(np.array([0.]), np.array([0.]), np.array([constant]))
+        lrrm_with_ideal_boxes(thru, 0.5).run()
 
 
 class MRCTest(EightTermTest):

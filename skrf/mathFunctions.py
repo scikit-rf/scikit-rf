@@ -113,6 +113,7 @@ Various Utility Functions
         find_correct_sign
         find_closest
         inf_to_num
+        quadratic_roots
         rsolve
         nudge_eig
 
@@ -638,6 +639,39 @@ def find_closest(z1: NumberLike, z2: NumberLike, z_approx: NumberLike):
     z2_dist = abs(z2-z_approx)
 
     return np.where(z1_dist<z2_dist,z1, z2)
+
+def quadratic_roots(a: NumberLike, b: NumberLike, c: NumberLike) -> tuple[np.ndarray, np.ndarray]:
+    r"""
+    Solve :math:`a x^2 + b x + c = 0` without subtractive cancellation.
+
+    When :math:`4 a c` is small compared to :math:`b^2`, one of the roots of the textbook formula is the
+    difference of two nearly equal numbers. Here only the other root is computed from the formula. The
+    cancelling one follows from the product of the roots, :math:`c / a`.
+
+    Parameters
+    ----------
+    a : number or array-like
+        quadratic coefficient
+    b : number or array-like
+        linear coefficient
+    c : number or array-like
+        constant coefficient
+
+    Returns
+    -------
+    x1, x2 : tuple of np.ndarray
+        The complex roots, in no particular order. If `a` is zero, both are the root of the linear equation.
+        `a` and `b` must not both be zero.
+    """
+    a, b, c = np.broadcast_arrays(*(np.asarray(k, dtype=complex) for k in (a, b, c)))
+    sqrtD = np.sqrt(b*b - 4*a*c)
+    # Add the square root with the sign that does not cancel b
+    q = -(b + np.where((np.conj(b)*sqrtD).real >= 0, sqrtD, -sqrtD))/2
+
+    # q is zero only if both roots are zero
+    x1 = np.divide(c, q, out=np.zeros_like(q), where=q != 0)
+    x2 = np.divide(q, a, out=x1.copy(), where=a != 0)
+    return x1, x2
 
 def sqrt_phase_unwrap(z: NumberLike):
     r"""

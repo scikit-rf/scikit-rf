@@ -128,7 +128,7 @@ from numpy.typing import NDArray
 from .. import __version__ as skrf__version__
 from .. import util
 from ..io.touchstone import read_zipped_touchstones
-from ..mathFunctions import ALMOST_ZERO, cross_ratio, find_closest, rand_c, sqrt_phase_unwrap
+from ..mathFunctions import ALMOST_ZERO, cross_ratio, find_closest, quadratic_roots, rand_c, sqrt_phase_unwrap
 from ..network import (
     Network,
     average,
@@ -4515,9 +4515,7 @@ class LRM(EightTerm):
         c1 = -tl[:, 1, 0] - tl[:, 0, 1]
         c0 = wl[:, 1, 1] * xyz2
 
-        z0 = (-c1 + np.sqrt(c1**2 - 4*c2*c0))/(2*c2)
-        z1 = (-c1 - np.sqrt(c1**2 - 4*c2*c0))/(2*c2)
-        zs = np.stack([z0, z1])
+        zs = np.stack(quadratic_roots(c2, c1, c0))
 
         grs = np.zeros((2, fpoints), dtype=complex)
         xs = np.zeros((2, fpoints), dtype=complex)
@@ -4721,30 +4719,6 @@ class LRRM(EightTerm):
             isolation = isolation,
             **kwargs)
 
-    @staticmethod
-    def _reactance_roots(a, b, c):
-        """Solve the match reactance equation without subtractive cancellation."""
-        if np.any((a == 0) & (b == 0)):
-            raise ValueError('Cannot determine match inductance: the reactance equation is degenerate.')
-
-        det = b**2 - 4*a*c
-        negative_det = det < 0
-        if np.any(negative_det):
-            warnings.warn('Load inductance determination failed. Calibration might be incorrect.', stacklevel=3)
-        det[negative_det] = 0
-        q = -0.5 * (b + np.copysign(np.sqrt(det), b))
-        roots = [np.zeros_like(a), np.zeros_like(a)]
-        np.divide(q, a, out=roots[0], where=a != 0)
-        np.divide(c, q, out=roots[1], where=q != 0)
-        # Clamping the discriminant invalidates c/q; keep the repeated root.
-        roots[1][negative_det] = roots[0][negative_det]
-        # A flush thru gives a linear equation with one finite root.
-        roots[0][a == 0] = roots[1][a == 0]
-        # Preserve the +sqrt, -sqrt ordering used to choose between equal guesses.
-        negative_b = np.signbit(b)
-        return [np.where(negative_b, roots[0], roots[1]),
-                np.where(negative_b, roots[1], roots[0])]
-
     def run(self):
         mList = [k for k in self.measured_unterminated]
         lm = mList[0]
@@ -4790,9 +4764,7 @@ class LRRM(EightTerm):
         c1 = -tl[:, 1, 0] - tl[:, 0, 1]
         c0 = wl[:, 1, 1] * xyz2
 
-        z0 = (-c1 + np.sqrt(c1**2 - 4*c2*c0))/(2*c2)
-        z1 = (-c1 - np.sqrt(c1**2 - 4*c2*c0))/(2*c2)
-        zs = np.stack([z0, z1])
+        zs = np.stack(quadratic_roots(c2, c1, c0))
 
         # wm and solve_gr equations are different if match is on the second port.
         assert self.match_port == 0
@@ -4872,7 +4844,12 @@ class LRRM(EightTerm):
         b = 4*R*(gr2.imag + (gr2*thru_s21**(-2)).imag)
         c = 4*R**2*(np.abs(gr2)**2 - 1)
 
-        wL = self._reactance_roots(a, b, c)
+        if np.any((a == 0) & (b == 0)):
+            raise ValueError('Cannot determine match inductance: the reactance equation is degenerate.')
+        if np.any(b**2 - 4*a*c < 0):
+            warnings.warn('Load inductance determination failed. Calibration might be incorrect.', stacklevel=2)
+        # The reactance is real. The real part of a complex pair of roots is the closest real solution.
+        wL = [root.real for root in quadratic_roots(a, b, c)]
 
         gm_guess = [None, None]
         for p in [0,1]:
@@ -6740,15 +6717,12 @@ def determine_reflect(thru_m, reflect_m, line_m, reflect_approx=None,
     a = tt[:,1,0]
     b = tt[:,1,1]-tt[:,0,0]
     c = -tt[:,0,1]
-    sqrtD = sqrt(b*b-4*a*c)
 
     # The variables a, b, c define a quadratic equation for which the solutions sol1 and sol2 correspond to the
     # ratios (r11/r21) and (r12/r22) from equations (30) and (31) in the paper
-    # The quadratic equation has solutions sol1 = (-b-sqrt(b*b-4*a*c))/(2*a), sol2 = (-b+sqrt(b*b-4*a*c))/(2*a)
     # For a=0 these become degenerate. Also the consecutive equations for x1 and x2 contain singularities for a=0 or c=0
 
-    sol1 = (-b-sqrtD)/(2*a)
-    sol2 = (-b+sqrtD)/(2*a)
+    sol1, sol2 = quadratic_roots(a, b, c)
 
     # equation (32)
     x1 = (tt[:,1,0]*sol1 + tt[:,1,1])/(tt[:,0,1]/sol2 + tt[:,0,0])
