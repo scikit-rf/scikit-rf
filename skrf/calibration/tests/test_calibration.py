@@ -35,6 +35,7 @@ from skrf.calibration import (
     terminate,
     terminate_nport,
 )
+from skrf.calibration.calibration import _quadratic_roots
 from skrf.constants import mil
 from skrf.media import Coaxial, DefinedGammaZ0, DistributedCircuit, RectangularWaveguide
 from skrf.network import two_port_reflect
@@ -228,6 +229,41 @@ class DetermineTest(unittest.TestCase):
 
         r = determine_reflect(thru, two_port_reflect(short, short), line)
         np.testing.assert_array_almost_equal( r.s, short.s)
+
+    def test_determine_reflect_well_matched_error_boxes(self):
+        # with nearly matched error boxes, one root of the quadratic equation suffers from cancellation, see gh-1530
+        freq = rf.Frequency(1, 10, 11, unit='GHz')
+        medium = DefinedGammaZ0(freq, z0=50, gamma=1j*freq.w/3e8)
+        rng = np.random.default_rng(0)
+
+        def error_box():
+            box = medium.match(nports=2)
+            phase = np.exp(2j*np.pi*rng.random((3, freq.npoints)))
+            box.s[:, 0, 0] = 1e-6*phase[0]
+            box.s[:, 1, 1] = 1e-6*phase[1]
+            box.s[:, 0, 1] = box.s[:, 1, 0] = 0.9*phase[2]
+            return box
+
+        X, Y = error_box(), error_box()
+        thru = medium.thru()
+        line = medium.line(80, 'deg')
+        reflect = medium.load(-0.9 + 0.1j)
+
+        r = determine_reflect(X**thru**Y, X**two_port_reflect(reflect, reflect)**Y, X**line**Y,
+                              reflect_approx=reflect, line_approx=line)
+        np.testing.assert_allclose(r.s, reflect.s, rtol=0, atol=1e-14)
+
+    def test_quadratic_roots(self):
+        a = np.array([1, 1, 1, 1, 1], dtype=complex)
+        b = np.array([1e8, -1e8, 1e8j, 3, 0], dtype=complex)
+        c = np.array([1, 1, 1, 2, 0], dtype=complex)
+        # (-b - sqrt(D))/(2*a) and (-b + sqrt(D))/(2*a), to double precision
+        minus = np.array([-1e8, 1e-8, -1e8j, -2, 0])
+        plus = np.array([-1e-8, 1e8, 1e-8j, -1, 0])
+
+        roots = _quadratic_roots(a, b, c)
+        np.testing.assert_allclose(roots[0], minus, rtol=1e-15)
+        np.testing.assert_allclose(roots[1], plus, rtol=1e-15)
 
 class ComputeSwitchTermsTest(unittest.TestCase):
     '''
