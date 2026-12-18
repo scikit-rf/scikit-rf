@@ -191,6 +191,29 @@ class TestUnitConversions(unittest.TestCase):
         np.testing.assert_allclose(r, z)
         np.testing.assert_allclose(r * r, z * z)
 
+    def test_quadratic_roots(self):
+        def check(a, b, c, expected):
+            roots = np.sort_complex(np.array(mFuncs.quadratic_roots(a, b, c)).ravel())
+            np.testing.assert_allclose(roots, np.sort_complex(np.array(expected, dtype=complex)), rtol=1e-15)
+
+        check(1, 3, 2, [-1, -2])
+        check(1, 0, -1, [1, -1])
+        check(1, 2, 2, [-1-1j, -1+1j])
+        check(1, 0, 0, [0, 0])
+        check(1, 2, 0, [0, -2])
+        # linear equation
+        check(0, 2, -8, [4, 4])
+        # the textbook formula loses the smaller root to cancellation
+        check(1, 1e8, 1, [-1e8, -1e-8])
+        check(1, -1e8, 1, [1e8, 1e-8])
+        check(1, 1e8j, 1, [-1e8j, 1e-8j])
+        check(1e-20, -1, 1, [1, 1e20])
+
+        # array with scalar coefficients
+        x1, x2 = mFuncs.quadratic_roots(1, np.array([-3, 1e8]), 2)
+        np.testing.assert_allclose(x1 + x2, [3, -1e8])
+        np.testing.assert_allclose(x1 * x2, 2)
+
     def test_rsolve(self):
         rng = np.random.default_rng()
         A = rng.random((3, 2, 2)) + 1j*rng.random((3, 2, 2))
