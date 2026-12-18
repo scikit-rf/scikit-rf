@@ -1748,6 +1748,26 @@ class LRMTest(EightTermTest):
     def test_solved_r(self):
         self.assertTrue(all(np.abs(self.s.s - self.cal.solved_r.s) < 1e-7))
 
+@pytest.mark.parametrize("series_resistance", [0, 2, 10, 40])
+def test_lrm_known_line_asymmetry(series_resistance):
+    frequency = rf.Frequency(1, 10, 10, unit="GHz")
+    media = DefinedGammaZ0(frequency=frequency, z0=50, gamma=1j * frequency.w / 2e8)
+
+    # The lossless line is symmetric at zero resistance. A series element at
+    # only one end creates a known reciprocal but asymmetric line standard.
+    line = media.resistor(series_resistance) ** media.line(0.007, "m")
+    ideals = [line, media.short(nports=2), media.match(nports=2)]
+    left = media.resistor(5) ** media.line(0.002, "m")
+    right = media.shunt_resistor(135) ** media.line(0.004, "m")
+    dut = media.resistor(20) ** media.line(0.002, "m")
+    measured = [left ** standard ** right for standard in ideals]
+
+    calibration = LRM(measured, ideals, switch_terms=(media.match(), media.match()))
+    corrected = calibration.apply_cal(left ** dut ** right)
+
+    np.testing.assert_allclose(corrected.s, dut.s, rtol=0, atol=1e-12)
+
+
 class LRRMTest(EightTermTest):
     def setUp(self):
 
