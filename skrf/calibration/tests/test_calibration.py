@@ -1607,6 +1607,20 @@ class TwoPortOnePathTest(TwelveTermTest):
         r = self.cal.embed(a.flipped())
         self.assertEqual(self.cal.apply_cal((f,r)),a)
 
+    def test_enhanced_response_single_measurement(self):
+        # With S12 = S22 = 0 the DUT does not see the load match, so the
+        # enhanced response correction of a single forward measurement is exact.
+        a = self.wg.random(n_ports=self.n_ports, name='actual')
+        a.s[:, 0, 1] = 0
+        a.s[:, 1, 1] = 0
+        f = self.measure(a)
+        with pytest.warns(UserWarning, match='single measurement orientation'):
+            c = self.cal.apply_cal(f)
+        np.testing.assert_allclose(c.s[:, 0, 0], a.s[:, 0, 0], atol=1e-10)
+        np.testing.assert_allclose(c.s[:, 1, 0], a.s[:, 1, 0], atol=1e-10)
+        np.testing.assert_array_equal(c.s[:, 0, 1], 0)
+        np.testing.assert_array_equal(c.s[:, 1, 1], 0)
+
     @pytest.mark.skip(reason='measurement procedure is different so this test does not apply')
     def test_embed_equal_measure(self):
         pass
