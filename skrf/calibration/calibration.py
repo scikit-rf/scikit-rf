@@ -4515,8 +4515,8 @@ class LRM(EightTerm):
         c1 = -tl[:, 1, 0] - tl[:, 0, 1]
         c0 = wl[:, 1, 1] * xyz2
 
-        z0 = -c1 + np.sqrt(c1**2 - 4*c2*c0)/(2*c2)
-        z1 = -c1 - np.sqrt(c1**2 - 4*c2*c0)/(2*c2)
+        z0 = (-c1 + np.sqrt(c1**2 - 4*c2*c0))/(2*c2)
+        z1 = (-c1 - np.sqrt(c1**2 - 4*c2*c0))/(2*c2)
         zs = np.stack([z0, z1])
 
         grs = np.zeros((2, fpoints), dtype=complex)
