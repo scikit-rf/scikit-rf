@@ -3,6 +3,7 @@ import tempfile
 import unittest
 
 import numpy as np
+import pytest
 from numpy.testing import assert_array_almost_equal
 
 from skrf.constants import S_DEF_DEFAULT
@@ -40,6 +41,17 @@ class DefinedGammaZ0TestCase(unittest.TestCase):
 
         self.assertEqual(qucs_ntwk, skrf_ntwk)
         self.assertEqual(qucs_ntwk.name, skrf_ntwk.name)
+
+    def test_n_ports_deprecated(self):
+        """
+        The old parameter name `n_ports` still works, but warns. See gh-1322.
+        """
+        for method, args in [(self.dummy_media.random, ()), (self.dummy_media.white_gaussian_polar, (1, 1))]:
+            self.assertEqual(method(*args, nports=3).nports, 3)
+            with pytest.warns(FutureWarning, match='Use `nports` instead') as record:
+                self.assertEqual(method(*args, n_ports=3).nports, 3)
+            # the warning has to point to the caller
+            self.assertEqual(record[0].filename, __file__)
 
     def test_tee(self):
         """
@@ -590,7 +602,7 @@ class DefinedGammaZ0TestCase(unittest.TestCase):
         z0 = 50
         line = self.dummy_media.line(d, unit, z0)
         line_floating = self.dummy_media.line_floating(d, unit, z0)
-        gnd = self.dummy_media.short(n_ports=1)
+        gnd = self.dummy_media.short(nports=1)
         line_floating = connect(line_floating, 3, gnd, 0)
         line_floating = connect(line_floating, 2, gnd, 0)
         assert_array_almost_equal(line_floating.s, line.s)
