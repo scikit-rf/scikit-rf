@@ -20,7 +20,7 @@ class CalsetTest:
         """
         ensure a network can be corrected
         """
-        ntwk = self.wg.random(n_ports = self.n_ports)
+        ntwk = self.wg.random(nports = self.n_ports)
         self.calset.apply_cal(ntwk)
 
 class DotOneport(unittest.TestCase,CalsetTest):
@@ -33,7 +33,7 @@ class DotOneport(unittest.TestCase,CalsetTest):
                                           a = 100*rf.constants.mil, z0_override = 50)
         wg = self.wg
         self.n_ports = 1
-        self.E = wg.random(n_ports =2, name = 'E')
+        self.E = wg.random(nports =2, name = 'E')
 
 
         ideals = [
@@ -68,10 +68,10 @@ class DotEightTerm(unittest.TestCase, CalsetTest):
         wg= self.wg
         wg.frequency = rf.Frequency.from_f([100], unit='GHz')
 
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name='Y')
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name='Y')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
 
 
         ideals = [
