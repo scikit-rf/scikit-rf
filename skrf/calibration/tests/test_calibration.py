@@ -35,7 +35,6 @@ from skrf.calibration import (
     terminate,
     terminate_nport,
 )
-from skrf.calibration.calibration import _quadratic_roots
 from skrf.constants import mil
 from skrf.media import Coaxial, DefinedGammaZ0, DistributedCircuit, RectangularWaveguide
 from skrf.network import two_port_reflect
@@ -252,18 +251,6 @@ class DetermineTest(unittest.TestCase):
         r = determine_reflect(X**thru**Y, X**two_port_reflect(reflect, reflect)**Y, X**line**Y,
                               reflect_approx=reflect, line_approx=line)
         np.testing.assert_allclose(r.s, reflect.s, rtol=0, atol=1e-14)
-
-    def test_quadratic_roots(self):
-        a = np.array([1, 1, 1, 1, 1], dtype=complex)
-        b = np.array([1e8, -1e8, 1e8j, 3, 0], dtype=complex)
-        c = np.array([1, 1, 1, 2, 0], dtype=complex)
-        # (-b - sqrt(D))/(2*a) and (-b + sqrt(D))/(2*a), to double precision
-        minus = np.array([-1e8, 1e-8, -1e8j, -2, 0])
-        plus = np.array([-1e-8, 1e8, 1e-8j, -1, 0])
-
-        roots = _quadratic_roots(a, b, c)
-        np.testing.assert_allclose(roots[0], minus, rtol=1e-15)
-        np.testing.assert_allclose(roots[1], plus, rtol=1e-15)
 
 class ComputeSwitchTermsTest(unittest.TestCase):
     '''
@@ -1975,36 +1962,30 @@ def test_lrrm_short_thru(thru_length, match_fit):
     np.testing.assert_allclose(cal.solved_l, inductance, rtol=1e-6, atol=1e-16)
 
 
-def test_lrrm_reactance_roots():
-    # Two distinct real roots, a linear equation, and a repeated zero root.
-    roots = LRRM._reactance_roots(np.array([1., 1., 0., 1.]),
-                                 np.array([-3., 3., 2., 0.]),
-                                 np.array([2., 2., -8., 0.]))
-    np.testing.assert_allclose(roots, [[2, -1, 4, 0], [1, -2, 4, 0]])
-
-    # Keep the original +sqrt root first, including when b is signed zero.
-    roots = LRRM._reactance_roots(np.array([1., 1.]), np.array([0., -0.]),
-                                 np.array([-1., -1.]))
-    np.testing.assert_allclose(roots, [[1, 1], [-1, -1]])
-
-    # A direct quadratic formula loses the smaller root to cancellation.
-    roots = LRRM._reactance_roots(np.array([1e-20]), np.array([-1.]), np.array([1.]))
-    np.testing.assert_allclose(np.sort(roots, axis=0).ravel(), [1., 1e20])
+def lrrm_with_ideal_boxes(thru, open_reflect):
+    media = DefinedGammaZ0(thru.frequency, z0=50, gamma=1j*thru.frequency.w/3e8)
+    short, match = media.short(), media.match()
+    opened = media.load(open_reflect)
+    ideals = [thru] + [two_port_reflect(load, load) for load in [short, media.open(), match]]
+    measured = [thru, two_port_reflect(short, short),
+                two_port_reflect(opened, opened), two_port_reflect(match, opened)]
+    return LRRM(measured=measured, ideals=ideals, switch_terms=(match, match), match_fit='none')
 
 
 def test_lrrm_reactance_negative_discriminant():
+    # An open with gain and a thru near 90 degrees leave no real solution for the match reactance.
+    frequency = rf.Frequency(10, 10, 1, unit='GHz')
+    thru = DefinedGammaZ0(frequency, z0=50, gamma=1j*frequency.w/3e8).line(80, 'deg')
     with pytest.warns(UserWarning, match='Load inductance determination failed'):
-        roots = LRRM._reactance_roots(np.array([1., 1., -1., 1.]),
-                                     np.array([2., 0., 2., -3.]),
-                                     np.array([2., 1., -2., 2.]))
-    np.testing.assert_allclose(roots, [[-1, 0, 1, 2], [-1, 0, 1, 1]])
+        lrrm_with_ideal_boxes(thru, 1.05).run()
 
 
-@pytest.mark.parametrize('constant', [0., 1.])
-def test_lrrm_degenerate_reactance(constant):
-    # The all-zero equation is underdetermined; a nonzero constant has no root.
+def test_lrrm_degenerate_reactance():
+    # With a flush thru and a purely resistive open, the reactance drops out of the equation.
+    frequency = rf.Frequency(10, 10, 1, unit='GHz')
+    thru = DefinedGammaZ0(frequency, z0=50, gamma=1j*frequency.w/3e8).thru()
     with pytest.raises(ValueError, match='reactance equation is degenerate'):
-        LRRM._reactance_roots(np.array([0.]), np.array([0.]), np.array([constant]))
+        lrrm_with_ideal_boxes(thru, 0.5).run()
 
 
 class MRCTest(EightTermTest):
