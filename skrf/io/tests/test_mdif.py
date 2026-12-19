@@ -154,6 +154,21 @@ class MdifTestCase(unittest.TestCase):
                             np.testing.assert_allclose(actual.s, original.s)
                             np.testing.assert_allclose(actual.z0, original.z0)
 
+    def test_read_y_parameters(self):
+        """A GMDIF block holding only Y-parameters reads back as the same network."""
+        ntwk = rf.data.ring_slot[:3]
+        lines = ["BEGIN ACDATA",
+                 "% freq(real) Y[1,1](complex) Y[1,2](complex) Y[2,1](complex) Y[2,2](complex)"]
+        for f, y in zip(ntwk.f, ntwk.y):
+            lines.append(" ".join([repr(float(f))] + [f"{v.real!r} {v.imag!r}" for v in y.flatten().tolist()]))
+        lines.append("END")
+        with tempfile.TemporaryDirectory() as tempdir:
+            path = os.path.join(tempdir, "y.mdf")
+            with open(path, "w") as f:
+                f.write("\n".join(lines) + "\n")
+            restored = Mdif(path).networks[0]
+        np.testing.assert_allclose(restored.s, ntwk.s)
+
     def test_read_and_write_back_noise(self):
         net = rf.Network("skrf/io/tests/ts/ex_18.s2p")
         nset1 = NetworkSet([net.copy() for _i in range(4)])
