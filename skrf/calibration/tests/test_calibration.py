@@ -134,8 +134,8 @@ class DetermineTest(unittest.TestCase):
     def setUp(self):
         self.wg = WG
         wg = self.wg
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name='Y')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name='Y')
 
 
         #thru
@@ -239,11 +239,11 @@ class ComputeSwitchTermsTest(unittest.TestCase):
         self.wg = WG
         wg = self.wg
 
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name='Y')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name='Y')
 
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
 
         # Reciprocal devices: asymmetric and both transmissive and reflective devices
         Rs = [25, 50, 100, ]
@@ -265,7 +265,7 @@ class CalibrationTest:
     """
 
     def test_accuracy_of_dut_correction(self):
-        a = self.wg.random(n_ports=self.n_ports, name = 'actual')
+        a = self.wg.random(nports=self.n_ports, name = 'actual')
         m = self.measure(a)
         c = self.cal.apply_cal(m)
         c.name = 'corrected'
@@ -286,23 +286,23 @@ class CalibrationTest:
         a = self.cal.residual_ntwks
 
     def test_embed_then_apply_cal(self):
-        a = self.wg.random(n_ports=self.n_ports)
+        a = self.wg.random(nports=self.n_ports)
         self.assertEqual(self.cal.apply_cal(self.cal.embed(a)),a)
 
     def test_embed_equal_measure(self):
-        a = self.wg.random(n_ports=self.n_ports)
+        a = self.wg.random(nports=self.n_ports)
         self.assertEqual(self.cal.embed(a),self.measure(a))
 
     @suppress_warning_decorator("n_thrus is None")
     def test_from_coefs(self):
         cal_from_coefs = self.cal.from_coefs(self.cal.frequency, self.cal.coefs)
-        ntwk = self.wg.random(n_ports=self.n_ports)
+        ntwk = self.wg.random(nports=self.n_ports)
         self.assertEqual(cal_from_coefs.apply_cal(self.cal.embed(ntwk)),ntwk)
 
     @suppress_warning_decorator("n_thrus is None")
     def test_from_coefs_ntwks(self):
         cal_from_coefs = self.cal.from_coefs_ntwks(self.cal.coefs_ntwks)
-        ntwk = self.wg.random(n_ports=self.n_ports)
+        ntwk = self.wg.random(nports=self.n_ports)
         self.assertEqual(cal_from_coefs.apply_cal(self.cal.embed(ntwk)),ntwk)
 
 
@@ -375,7 +375,7 @@ class OnePortTest(unittest.TestCase, CalibrationTest):
         self.wg = WG
         wg = self.wg
 
-        self.E = wg.random(n_ports =2, name = 'E')
+        self.E = wg.random(nports =2, name = 'E')
 
         ideals = [
                 wg.short( name='short'),
@@ -442,7 +442,7 @@ class SDDLTest(OnePortTest):
         self.wg = WG_lossless
         wg = self.wg
 
-        self.E = wg.random(n_ports =2, name = 'E')
+        self.E = wg.random(nports =2, name = 'E')
         #self.E.s[0,:,:] = np.array([[.1j,1],[1j,1j+2]])
         #print self.E.s[0]
 
@@ -470,7 +470,7 @@ class SDDLTest(OnePortTest):
         wg=self.wg
         wg.frequency = rf.Frequency.from_f([100], unit='GHz')
 
-        self.E = wg.random(n_ports =2, name = 'E')
+        self.E = wg.random(nports =2, name = 'E')
 
         ideals = [
                 wg.short( name='short'),
@@ -508,7 +508,7 @@ class SDDLWeikleTest(OnePortTest):
         #Exact only with a lossless waveguide
         self.wg = WG_lossless
         wg = self.wg
-        self.E = wg.random(n_ports =2, name = 'E')
+        self.E = wg.random(nports =2, name = 'E')
         #self.E.s[0,:,:] = np.array([[.1j,1],[1j,1j+2]])
         #print self.E.s[0]
 
@@ -554,7 +554,7 @@ class SDDMTest(OnePortTest):
         self.wg = WG_lossless
         wg = self.wg
 
-        self.E = wg.random(n_ports =2, name = 'E')
+        self.E = wg.random(nports =2, name = 'E')
 
         ideals = [
                 wg.short( name='short'),
@@ -595,7 +595,7 @@ class PHNTest(OnePortTest):
         self.wg = WG
         wg = self.wg
 
-        self.E = wg.random(n_ports =2, name = 'E')
+        self.E = wg.random(nports =2, name = 'E')
         known1 = wg.random()
         known2 = wg.random()
         #known1 = wg.short()
@@ -644,13 +644,13 @@ class EightTermTest(unittest.TestCase, CalibrationTest):
         self.wg =WG
         wg= self.wg
 
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name='Y')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name='Y')
         #Isolation terms
-        self.If = wg.random(n_ports=1, name='If')
-        self.Ir = wg.random(n_ports=1, name='Ir')
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.If = wg.random(nports=1, name='If')
+        self.Ir = wg.random(nports=1, name='Ir')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
 
         ideals = [
             wg.short(nports=2, name='short'),
@@ -682,7 +682,7 @@ class EightTermTest(unittest.TestCase, CalibrationTest):
         return out
 
     def test_renormalize(self):
-        dut = self.wg.random(n_ports=2, name='DUT')
+        dut = self.wg.random(nports=2, name='DUT')
         dut_meas = self.measure(dut)
         z_new = 100-30j
         self.cal.renormalize(50, z_new)
@@ -703,7 +703,7 @@ class EightTermTest(unittest.TestCase, CalibrationTest):
             np.testing.assert_array_almost_equal(old_coefs[k], self.cal.coefs[k], err_msg=k)
 
     def test_unterminating(self):
-        a = self.wg.random(n_ports=self.n_ports)
+        a = self.wg.random(nports=self.n_ports)
         #unterminated measurement
         ut =  self.X**a**self.Y
         #terminated measurement
@@ -798,12 +798,12 @@ class TRLTest(EightTermTest):
         wg= self.wg
 
 
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name='Y')
-        self.If = wg.random(n_ports=1, name='If')
-        self.Ir = wg.random(n_ports=1, name='Ir')
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name='Y')
+        self.If = wg.random(nports=1, name='If')
+        self.Ir = wg.random(nports=1, name='Ir')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
         # make error networks have s21,s12 >> s11,s22 so that TRL
         # can guess at line length
         self.X.s[:,0,0] *=1e-1
@@ -851,12 +851,12 @@ class TRLLongThruTest(EightTermTest):
         self.wg = WG
         wg = self.wg
 
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name='Y')
-        self.If = wg.random(n_ports=1, name='If')
-        self.Ir = wg.random(n_ports=1, name='Ir')
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name='Y')
+        self.If = wg.random(nports=1, name='If')
+        self.Ir = wg.random(nports=1, name='Ir')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
         # make error networks have s21,s12 >> s11,s22 so that TRL
         # can guess at line length
         self.X.s[:,0,0] *= 1e-1
@@ -912,12 +912,12 @@ class TRLWithNoIdealsTest(EightTermTest):
         self.wg = WG
         wg= self.wg
 
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name='Y')
-        self.If = wg.random(n_ports=1, name='If')
-        self.Ir = wg.random(n_ports=1, name='Ir')
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name='Y')
+        self.If = wg.random(nports=1, name='If')
+        self.Ir = wg.random(nports=1, name='Ir')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
         # make error networks have s21,s12 >> s11,s22 so that TRL
         # can guess at line length
         self.X.s[:,0,0] *=1e-1
@@ -955,12 +955,12 @@ class TRLMultiline(EightTermTest):
         self.wg = WG
         wg= self.wg
 
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name='Y')
-        self.If = wg.random(n_ports=1, name='If')
-        self.Ir = wg.random(n_ports=1, name='Ir')
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name='Y')
+        self.If = wg.random(nports=1, name='If')
+        self.Ir = wg.random(nports=1, name='Ir')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
         # make error networks have s21,s12 >> s11,s22 so that TRL
         # can guess at line length
         #self.X.s[:,0,0] *=1e-1
@@ -1000,13 +1000,13 @@ class NISTMultilineTRLTest(EightTermTest):
         self.wg = WG
         wg= self.wg
 
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name = 'Y')
-        self.If = wg.random(n_ports=1, name='If')
-        self.Ir = wg.random(n_ports=1, name='Ir')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name = 'Y')
+        self.If = wg.random(nports=1, name='If')
+        self.Ir = wg.random(nports=1, name='Ir')
 
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
 
         actuals = [
             wg.thru(),
@@ -1054,12 +1054,12 @@ class NISTMultilineTRLTest2(NISTMultilineTRLTest):
         rlgc = DistributedCircuit(frequency=wg.frequency, z0=None, R=r, L=l, G=g, C=c)
         self.rlgc = rlgc
 
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name = 'Y')
-        self.If = wg.random(n_ports=1, name='If')
-        self.Ir = wg.random(n_ports=1, name='Ir')
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name = 'Y')
+        self.If = wg.random(nports=1, name='If')
+        self.Ir = wg.random(nports=1, name='Ir')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
 
         actuals = [
             rlgc.line(1000,'um'),
@@ -1135,7 +1135,7 @@ class NISTMultilineTRLTest2(NISTMultilineTRLTest):
     def test_unequal_shift(self):
         d1, d2 = 200e-6, 700e-6
         ref_plane = [d1, d2]
-        dut = self.wg.random(n_ports=2, name='DUT')
+        dut = self.wg.random(nports=2, name='DUT')
         dut_meas = self.measure(self.rlgc.line(d1, 'm') ** dut ** self.rlgc.line(d2, 'm'))
         for k_method in ['multical', 'marks']:
             with self.subTest(k_method=k_method), warnings.catch_warnings():
@@ -1170,13 +1170,13 @@ class TUGMultilineTest(EightTermTest):
         self.wg = WG
         wg= self.wg
 
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name = 'Y')
-        self.If = wg.random(n_ports=1, name='If')
-        self.Ir = wg.random(n_ports=1, name='Ir')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name = 'Y')
+        self.If = wg.random(nports=1, name='If')
+        self.Ir = wg.random(nports=1, name='Ir')
 
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
 
         line_lengths = [self.thru_length] + [self.thru_length + d for d in self.line_offsets]
         lines = [wg.line(length, 'm') for length in line_lengths]
@@ -1234,10 +1234,10 @@ class TUGMultilineNoReflectTest(unittest.TestCase):
     def setUp(self):
         self.wg = WG
         wg = self.wg
-        self.X = wg.random(n_ports=2, name='X')
-        self.Y = wg.random(n_ports=2, name='Y')
-        self.gamma_f = wg.random(n_ports=1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports=1, name='gamma_r')
+        self.X = wg.random(nports=2, name='X')
+        self.Y = wg.random(nports=2, name='Y')
+        self.gamma_f = wg.random(nports=1, name='gamma_f')
+        self.gamma_r = wg.random(nports=1, name='gamma_r')
 
         line_lengths = [0, 100e-6, 200e-6, 900e-6]
         lines = [wg.line(length, 'm') for length in line_lengths]
@@ -1257,7 +1257,7 @@ class TUGMultilineNoReflectTest(unittest.TestCase):
         self.assertTrue(max(np.abs(self.wg.gamma - self.cal.gamma)) < 1e-3)
 
     def test_transmission_correction(self):
-        dut = self.wg.random(n_ports=2, name='dut')
+        dut = self.wg.random(nports=2, name='dut')
         dut_cal = self.cal.apply_cal(self.measure(dut))
         np.testing.assert_allclose(dut_cal.s[:, 1, 0], dut.s[:, 1, 0], atol=1e-6)
         np.testing.assert_allclose(dut_cal.s[:, 0, 1], dut.s[:, 0, 1], atol=1e-6)
@@ -1270,8 +1270,8 @@ class TREightTermTest(unittest.TestCase, CalibrationTest):
         wg= self.wg
 
 
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name='Y')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name='Y')
 
 
         ideals = [
@@ -1342,12 +1342,12 @@ class TwelveTermTest(unittest.TestCase, CalibrationTest):
         self.n_ports = 2
         self.wg = WG
         wg  = self.wg
-        self.Xf = wg.random(n_ports =2, name = 'Xf')
-        self.Xr = wg.random(n_ports =2, name = 'Xr')
-        self.Yf = wg.random(n_ports =2, name='Yf')
-        self.Yr = wg.random(n_ports =2, name='Yr')
-        self.If = wg.random(n_ports =1, name='If')
-        self.Ir = wg.random(n_ports =1, name='Ir')
+        self.Xf = wg.random(nports =2, name = 'Xf')
+        self.Xr = wg.random(nports =2, name = 'Xr')
+        self.Yf = wg.random(nports =2, name='Yf')
+        self.Yr = wg.random(nports =2, name='Yr')
+        self.If = wg.random(nports =1, name='If')
+        self.Ir = wg.random(nports =1, name='Ir')
 
         ideals = [
             wg.short(nports=2, name='short'),
@@ -1452,7 +1452,7 @@ class TwelveTermTest(unittest.TestCase, CalibrationTest):
                     convert_12term_2_8term(self.cal.coefs, redundant_k=True))
 
         self.cal._coefs = converted
-        a = self.wg.random(n_ports=2)
+        a = self.wg.random(nports=2)
         m = self.measure(a)
         c = self.cal.apply_cal(m)
 
@@ -1480,14 +1480,14 @@ class TwelveTermSloppyInitTest(TwelveTermTest):
         self.n_ports = 2
         self.wg = WG
         wg  = self.wg
-        self.Xf = wg.random(n_ports =2, name = 'Xf')
-        self.Xr = wg.random(n_ports =2, name = 'Xr')
-        self.Yf = wg.random(n_ports =2, name='Yf')
-        self.Yr = wg.random(n_ports =2, name='Yr')
+        self.Xf = wg.random(nports =2, name = 'Xf')
+        self.Xr = wg.random(nports =2, name = 'Xr')
+        self.Yf = wg.random(nports =2, name='Yf')
+        self.Yr = wg.random(nports =2, name='Yr')
         #No leakage as it can interfere with thru detection, which is done
         #based on S21 and S12
-        self.If = wg.match(n_ports =1, name='If')
-        self.Ir = wg.match(n_ports =1, name='Ir')
+        self.If = wg.match(nports =1, name='If')
+        self.Ir = wg.match(nports =1, name='Ir')
 
         ideals = [
             wg.short(nports=2, name='short'),
@@ -1522,12 +1522,12 @@ class SOLTTest(TwelveTermTest):
         self.n_ports = 2
         self.wg = WG
         wg  = self.wg
-        self.Xf = wg.random(n_ports =2, name = 'Xf')
-        self.Xr = wg.random(n_ports =2, name = 'Xr')
-        self.Yf = wg.random(n_ports =2, name='Yf')
-        self.Yr = wg.random(n_ports =2, name='Yr')
-        self.If = wg.random(n_ports =1, name='If')
-        self.Ir = wg.random(n_ports =1, name='Ir')
+        self.Xf = wg.random(nports =2, name = 'Xf')
+        self.Xr = wg.random(nports =2, name = 'Xr')
+        self.Yf = wg.random(nports =2, name='Yf')
+        self.Yr = wg.random(nports =2, name='Yr')
+        self.If = wg.random(nports =1, name='If')
+        self.Ir = wg.random(nports =1, name='Ir')
 
         ideals = [
             wg.short(nports=2, name='short'),
@@ -1559,12 +1559,12 @@ class TwoPortOnePathTest(TwelveTermTest):
         self.n_ports = 2
         self.wg =WG
         wg  = self.wg
-        self.Xf = wg.random(n_ports =2, name = 'Xf')
-        self.Yf = wg.random(n_ports =2, name='Yf')
+        self.Xf = wg.random(nports =2, name = 'Xf')
+        self.Yf = wg.random(nports =2, name='Yf')
 
         #No leakage
-        self.If = wg.match(n_ports =1, name='If')
-        self.Ir = wg.match(n_ports =1, name='Ir')
+        self.If = wg.match(nports =1, name='If')
+        self.Ir = wg.match(nports =1, name='Ir')
 
         ideals = [
             wg.short(nports=2, name='short'),
@@ -1594,7 +1594,7 @@ class TwoPortOnePathTest(TwelveTermTest):
         return m
 
     def test_accuracy_of_dut_correction(self):
-        a = self.wg.random(n_ports=self.n_ports, name = 'actual')
+        a = self.wg.random(nports=self.n_ports, name = 'actual')
         f = self.measure(a)
         r = self.measure(a.flipped())
         c = self.cal.apply_cal((f,r))
@@ -1602,7 +1602,7 @@ class TwoPortOnePathTest(TwelveTermTest):
         self.assertEqual(c,a)
 
     def test_embed_then_apply_cal(self):
-        a = self.wg.random(n_ports=self.n_ports)
+        a = self.wg.random(nports=self.n_ports)
         f = self.cal.embed(a)
         r = self.cal.embed(a.flipped())
         self.assertEqual(self.cal.apply_cal((f,r)),a)
@@ -1610,7 +1610,7 @@ class TwoPortOnePathTest(TwelveTermTest):
     def test_enhanced_response_single_measurement(self):
         # With S12 = S22 = 0 the DUT does not see the load match, so the
         # enhanced response correction of a single forward measurement is exact.
-        a = self.wg.random(n_ports=self.n_ports, name='actual')
+        a = self.wg.random(nports=self.n_ports, name='actual')
         a.s[:, 0, 1] = 0
         a.s[:, 1, 1] = 0
         f = self.measure(a)
@@ -1628,7 +1628,7 @@ class TwoPortOnePathTest(TwelveTermTest):
     @suppress_warning_decorator("n_thrus is None")
     def test_from_coefs(self):
         cal_from_coefs = self.cal.from_coefs(self.cal.frequency, self.cal.coefs)
-        ntwk = self.wg.random(n_ports=self.n_ports)
+        ntwk = self.wg.random(nports=self.n_ports)
 
     @suppress_warning_decorator("n_thrus is None")
     def test_from_coefs_ntwks(self):
@@ -1665,13 +1665,13 @@ class UnknownThruTest(EightTermTest):
         self.n_ports = 2
         self.wg = WG
         wg= self.wg
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name='Y')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name='Y')
         #No leakage
-        self.If = wg.match(n_ports=1, name='If')
-        self.Ir = wg.match(n_ports=1, name='Ir')
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.If = wg.match(nports=1, name='If')
+        self.Ir = wg.match(nports=1, name='Ir')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
 
 
         actuals = [
@@ -1703,12 +1703,12 @@ class LRMTest(EightTermTest):
         self.n_ports = 2
         self.wg = WG
         wg = self.wg
-        self.X = wg.random(n_ports=2, name='X')
-        self.Y = wg.random(n_ports=2, name='Y')
-        self.If = wg.random(n_ports=1, name='If')
-        self.Ir = wg.random(n_ports=1, name='Ir')
-        self.gamma_f = wg.random(n_ports=1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports=1, name='gamma_r')
+        self.X = wg.random(nports=2, name='X')
+        self.Y = wg.random(nports=2, name='Y')
+        self.If = wg.random(nports=1, name='If')
+        self.Ir = wg.random(nports=1, name='Ir')
+        self.gamma_f = wg.random(nports=1, name='gamma_f')
+        self.gamma_r = wg.random(nports=1, name='gamma_r')
 
         # Our guess of the standards
         ss_i = wg.short(nports=2, name='short')
@@ -1774,12 +1774,12 @@ class LRRMTest(EightTermTest):
         self.n_ports = 2
         self.wg = WG
         wg = self.wg
-        self.X = wg.random(n_ports=2, name='X')
-        self.Y = wg.random(n_ports=2, name='Y')
-        self.If = wg.random(n_ports=1, name='If')
-        self.Ir = wg.random(n_ports=1, name='Ir')
-        self.gamma_f = wg.random(n_ports=1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports=1, name='gamma_r')
+        self.X = wg.random(nports=2, name='X')
+        self.Y = wg.random(nports=2, name='Y')
+        self.If = wg.random(nports=1, name='If')
+        self.Ir = wg.random(nports=1, name='Ir')
+        self.gamma_f = wg.random(nports=1, name='gamma_f')
+        self.gamma_r = wg.random(nports=1, name='gamma_r')
 
         # Our guess of the standards
         o_i = wg.load(1, nports=1, name='open')
@@ -1853,12 +1853,12 @@ class LRRMTestNoFit(LRRMTest):
         self.n_ports = 2
         self.wg = WG
         wg = self.wg
-        self.X = wg.random(n_ports=2, name='X')
-        self.Y = wg.random(n_ports=2, name='Y')
-        self.If = wg.random(n_ports=1, name='If')
-        self.Ir = wg.random(n_ports=1, name='Ir')
-        self.gamma_f = wg.random(n_ports=1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports=1, name='gamma_r')
+        self.X = wg.random(nports=2, name='X')
+        self.Y = wg.random(nports=2, name='Y')
+        self.If = wg.random(nports=1, name='If')
+        self.Ir = wg.random(nports=1, name='Ir')
+        self.gamma_f = wg.random(nports=1, name='gamma_f')
+        self.gamma_r = wg.random(nports=1, name='gamma_r')
 
         # Our guess of the standards
         o_i = wg.load(1, nports=1, name='open')
@@ -1978,13 +1978,13 @@ class MRCTest(EightTermTest):
         #Exact only with a lossless waveguide
         self.wg = WG_lossless
         wg= self.wg
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name='Y')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name='Y')
         #No leakage
-        self.If = wg.match(n_ports=1, name='If')
-        self.Ir = wg.match(n_ports=1, name='Ir')
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.If = wg.match(nports=1, name='If')
+        self.Ir = wg.match(nports=1, name='Ir')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
 
 
         def delay_shorts(d1,d2):
@@ -2031,13 +2031,13 @@ class TwelveTermToEightTermTest(unittest.TestCase, CalibrationTest):
         wg= rf.instances.wr10
         wg.frequency = rf.Frequency.from_f([100], unit='GHz')
         self.wg = wg
-        self.X = wg.random(n_ports =2, name = 'X')
-        self.Y = wg.random(n_ports =2, name='Y')
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.X = wg.random(nports =2, name = 'X')
+        self.Y = wg.random(nports =2, name='Y')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
         #Isolation terms
-        self.If = wg.random(n_ports=1, name='If')
-        self.Ir = wg.random(n_ports=1, name='Ir')
+        self.If = wg.random(nports=1, name='If')
+        self.Ir = wg.random(nports=1, name='Ir')
 
         ideals = [
             wg.short(nports=2, name='short'),
@@ -2134,9 +2134,9 @@ class SixteenTermTest(unittest.TestCase, CalibrationTest):
         #Port 1: DUT port 0
         #Port 2: DUT port 1
         #Port 3: VNA port 1
-        self.Z = wg.random(n_ports = 4, name = 'Z')
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.Z = wg.random(nports = 4, name = 'Z')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
 
         o = wg.open(nports=1, name='open')
         s = wg.short(nports=1, name='short')
@@ -2175,7 +2175,7 @@ class SixteenTermTest(unittest.TestCase, CalibrationTest):
         return out
 
     def test_renormalize(self):
-        dut = self.wg.random(n_ports=2, name='DUT')
+        dut = self.wg.random(nports=2, name='DUT')
         dut_meas = self.measure(dut)
         z_new = 100-30j
         self.cal.renormalize(50, z_new)
@@ -2282,9 +2282,9 @@ class SixteenTermCoefficientsTest(unittest.TestCase):
         #Port 1: DUT port 0
         #Port 2: DUT port 1
         #Port 3: VNA port 1
-        self.Z = wg.random(n_ports = 4, name = 'Z')
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.Z = wg.random(nports = 4, name = 'Z')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
 
         o = wg.open(nports=1, name='open')
         s = wg.short(nports=1, name='short')
@@ -2390,9 +2390,9 @@ class LMR16Test(SixteenTermTest):
         #Port 1: DUT port 0
         #Port 2: DUT port 1
         #Port 3: VNA port 1
-        self.Z = wg.random(n_ports = 4, name = 'Z')
-        self.gamma_f = wg.random(n_ports =1, name='gamma_f')
-        self.gamma_r = wg.random(n_ports =1, name='gamma_r')
+        self.Z = wg.random(nports = 4, name = 'Z')
+        self.gamma_f = wg.random(nports =1, name='gamma_f')
+        self.gamma_r = wg.random(nports =1, name='gamma_r')
 
         r = wg.short(nports=1, name='short')
         m = wg.match(nports=1, name='load')
@@ -2452,7 +2452,7 @@ class MultiportCalTest(unittest.TestCase):
             wg.line(900,'um'),
             ]
 
-        dut = self.wg.random(n_ports=self.n_ports, name='dut')
+        dut = self.wg.random(nports=self.n_ports, name='dut')
         dut_meas = self.measure(dut)
 
         l = [0, 100e-6, 900e-6]
@@ -2488,11 +2488,11 @@ class MultiportCalTest(unittest.TestCase):
         self.assertEqual(dut_cal, dut)
 
         # Test cal inverts embed
-        a = self.wg.random(n_ports=self.n_ports)
+        a = self.wg.random(nports=self.n_ports)
         self.assertEqual(self.cal.apply_cal(self.cal.embed(a)),a)
 
         # Test embed equals measure
-        a = self.wg.random(n_ports=self.n_ports)
+        a = self.wg.random(nports=self.n_ports)
         self.assertEqual(self.cal.embed(a),self.measure(a))
 
         # Test gamma solved by TRL
@@ -2500,11 +2500,11 @@ class MultiportCalTest(unittest.TestCase):
             self.assertTrue(max(np.abs(self.wg.gamma-self.cal.cals[p].gamma)) < 1e-3)
 
     def make_error_networks(self, wg, nports):
-        self.Z = wg.random(n_ports = 2*nports, name = 'Z')
+        self.Z = wg.random(nports = 2*nports, name = 'Z')
 
         # Isolation terms are between all ports.
         # No error in the same port.
-        self.isolation = wg.random(n_ports=nports, name='I')
+        self.isolation = wg.random(nports=nports, name='I')
         for i in range(nports):
             self.isolation.s[:, i, i] = 0
 
@@ -2523,7 +2523,7 @@ class MultiportCalTest(unittest.TestCase):
 
         self.gammas = []
         for i in range(nports):
-            self.gammas.append(wg.random(n_ports=1, name=f'gamma_{i}'))
+            self.gammas.append(wg.random(nports=1, name=f'gamma_{i}'))
 
     def terminate(self, ntwk):
         """
@@ -2568,7 +2568,7 @@ class MultiportSOLTTest(MultiportCalTest):
             ideals.extend([o,s,m])
             measured = [self.measure(k) for k in ideals]
 
-            dut = self.wg.random(n_ports=self.n_ports, name='dut')
+            dut = self.wg.random(nports=self.n_ports, name='dut')
             dut_meas = self.measure(dut)
 
             for method in method_list:
@@ -2592,11 +2592,11 @@ class MultiportSOLTTest(MultiportCalTest):
                 self.assertEqual(dut_cal, dut)
 
                 # Test cal inverts embed
-                a = self.wg.random(n_ports=self.n_ports)
+                a = self.wg.random(nports=self.n_ports)
                 self.assertEqual(self.cal.apply_cal(self.cal.embed(a)),a)
 
                 # Test embed equals measure
-                a = self.wg.random(n_ports=self.n_ports)
+                a = self.wg.random(nports=self.n_ports)
                 self.assertEqual(self.cal.embed(a),self.measure(a))
 
 if __name__ == "__main__":
