@@ -15,6 +15,7 @@ as before, and ``ntwk.s`` is a view of the stored s-matrix, so writing into
 it changes the Network. On top of that they know which Network they came
 from, so they can plot themselves:
 
+>>> ntwk = rf.data.ring_slot
 >>> ntwk.s.plot()             # Smith chart of every s-parameter
 >>> ntwk.s.db.plot(m=1, n=0)  # |S21| in dB vs frequency
 >>> ntwk.z.im[:, 0, 0]        # a plain numpy array
@@ -123,6 +124,7 @@ class NetworkParameter(_NetworkArray):
 
     Examples
     --------
+    >>> ntwk = rf.data.ring_slot
     >>> ntwk.s.plot()               # Smith chart
     >>> ntwk.z.plot()               # z in the complex plane
     >>> ntwk.s.deg.plot(m=1, n=0)   # phase of S21 vs frequency
@@ -201,6 +203,7 @@ class Projection(_NetworkArray):
 
     Examples
     --------
+    >>> ntwk = rf.data.ring_slot
     >>> ntwk.s.db.plot()                 # every |Smn| in dB
     >>> ntwk.s.db.plot(m=1, n=0)         # |S21| in dB, same as ntwk.plot_s_db(m=1, n=0)
     >>> ntwk.s.db[:, 1, 0]               # a plain numpy array

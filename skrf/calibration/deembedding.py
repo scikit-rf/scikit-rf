@@ -182,7 +182,7 @@ class OpenShort(Deembedding):
     Example
     --------
     >>> import skrf as rf
-    >>> from skrf.calibration import OpenShort
+    >>> from skrf.calibration.deembedding import OpenShort
 
     Create network objects for dummy structures and dut
 
@@ -283,7 +283,7 @@ class Open(Deembedding):
     Example
     --------
     >>> import skrf as rf
-    >>> from skrf.calibration import Open
+    >>> from skrf.calibration.deembedding import Open
 
     Create network objects for dummy structure and dut
 
@@ -376,7 +376,7 @@ class ShortOpen(Deembedding):
     Example
     --------
     >>> import skrf as rf
-    >>> from skrf.calibration import ShortOpen
+    >>> from skrf.calibration.deembedding import ShortOpen
 
     Create network objects for dummy structures and dut
 
@@ -478,7 +478,7 @@ class Short(Deembedding):
     Example
     --------
     >>> import skrf as rf
-    >>> from skrf.calibration import Short
+    >>> from skrf.calibration.deembedding import Short
 
     Create network objects for dummy structures and dut
 
@@ -577,7 +577,7 @@ class SplitPi(Deembedding):
     Example
     --------
     >>> import skrf as rf
-    >>> from skrf.calibration import SplitPi
+    >>> from skrf.calibration.deembedding import SplitPi
 
     Create network objects for dummy structure and dut
 
@@ -678,7 +678,7 @@ class SplitTee(Deembedding):
     Example
     --------
     >>> import skrf as rf
-    >>> from skrf.calibration import SplitTee
+    >>> from skrf.calibration.deembedding import SplitTee
 
     Create network objects for dummy structure and dut
 
@@ -778,7 +778,7 @@ class AdmittanceCancel(Deembedding):
     Example
     --------
     >>> import skrf as rf
-    >>> from skrf.calibration import AdmittanceCancel
+    >>> from skrf.calibration.deembedding import AdmittanceCancel
 
     Create network objects for dummy structure and dut
 
@@ -880,7 +880,7 @@ class ImpedanceCancel(Deembedding):
     Example
     --------
     >>> import skrf as rf
-    >>> from skrf.calibration import ImpedanceCancel
+    >>> from skrf.calibration.deembedding import ImpedanceCancel
 
     Create network objects for dummy structure and dut
 
@@ -3042,7 +3042,7 @@ class IEEEP370_SE_NZC_2xThru(IEEEP370):
     Example
     --------
     >>> import skrf as rf
-    >>> from skrf.calibration import IEEEP370_SE_NZC_2xThru
+    >>> from skrf.calibration.deembedding import IEEEP370_SE_NZC_2xThru
 
     Create network objects for 2x-Thru and FIX_DUT_FIX
 
@@ -3567,7 +3567,7 @@ class IEEEP370_MM_NZC_2xThru(IEEEP370):
     Example
     -------
     >>> import skrf as rf
-    >>> from skrf.calibration import IEEEP370_MM_NZC_2xThru
+    >>> from skrf.calibration.deembedding import IEEEP370_MM_NZC_2xThru
 
     Create network objects for 2xThru and FIX-DUT-FIX
 
@@ -3932,7 +3932,7 @@ class IEEEP370_SE_ZC_2xThru(IEEEP370):
     Example
     --------
     >>> import skrf as rf
-    >>> from skrf.calibration import IEEEP370_SE_ZC_2xThru
+    >>> from skrf.calibration.deembedding import IEEEP370_SE_ZC_2xThru
 
     Create network objects for 2xThru and FIX-DUT-FIX
 
@@ -3942,10 +3942,10 @@ class IEEEP370_SE_ZC_2xThru(IEEEP370):
     Create de-embedding object
 
     >>> dm = IEEEP370_SE_ZC_2xThru(dummy_2xthru = s2xthru, dummy_fix_dut_fix = fdf,
-                             bandwidth_limit = 10e9,
-                             pullback1 = 0, pullback2 = 0,
-                             leadin = 0,
-                             name = 'zc2xthru')
+    ...                      bandwidth_limit = 10e9,
+    ...                      pullback1 = 0, pullback2 = 0,
+    ...                      leadin = 0,
+    ...                      name = 'zc2xthru')
 
     Apply deembedding to get the DUT
 
@@ -4546,7 +4546,7 @@ class IEEEP370_MM_ZC_2xThru(IEEEP370):
     Example
     --------
     >>> import skrf as rf
-    >>> from skrf.calibration import IEEEP370_MM_ZC_2xThru
+    >>> from skrf.calibration.deembedding import IEEEP370_MM_ZC_2xThru
 
     Create network objects for 2xThru and FIX-DUT-FIX
 
@@ -4556,11 +4556,11 @@ class IEEEP370_MM_ZC_2xThru(IEEEP370):
     Create de-embedding object
 
     >>> dm = IEEEP370_MM_ZC_2xThru(dummy_2xthru = s2xthru,
-                             dummy_fix_dut_fix = fdf,
-                             bandwidth_limit = 10e9,
-                             pullback1 = 0, pullback2 = 0,
-                             leadin = 0,
-                             name = 'zc2xthru')
+    ...                      dummy_fix_dut_fix = fdf,
+    ...                      bandwidth_limit = 10e9,
+    ...                      pullback1 = 0, pullback2 = 0,
+    ...                      leadin = 0,
+    ...                      name = 'zc2xthru')
 
     Apply deembedding to get the DUT
 

@@ -37,7 +37,7 @@ class VectorFitting:
     complex-conjugate starting poles:
 
     >>> nw_3port = skrf.Network('my3port.s3p')
-    >>> vf = skrf.VectorFitting(nw_3port)
+    >>> vf = skrf.vectorFitting.VectorFitting(nw_3port)
     >>> vf.vector_fit(n_poles_real=1, n_poles_cmplx=4)
 
     Notes
@@ -1428,7 +1428,7 @@ class VectorFitting:
         Load and fit the `Network`, then evaluate the model passivity:
 
         >>> nw_3port = skrf.Network('my3port.s3p')
-        >>> vf = skrf.VectorFitting(nw_3port)
+        >>> vf = skrf.vectorFitting.VectorFitting(nw_3port)
         >>> vf.vector_fit(n_poles_real=1, n_poles_cmplx=4)
         >>> violations = vf.passivity_test()
 
@@ -1540,7 +1540,7 @@ class VectorFitting:
         Load and fit the `Network`, then check whether or not the model is passive:
 
         >>> nw_3port = skrf.Network('my3port.s3p')
-        >>> vf = skrf.VectorFitting(nw_3port)
+        >>> vf = skrf.vectorFitting.VectorFitting(nw_3port)
         >>> vf.vector_fit(n_poles_real=1, n_poles_cmplx=4)
         >>> vf.is_passive() # returns True or False
         """
@@ -1605,7 +1605,7 @@ class VectorFitting:
         Load and fit the `Network`, then enforce the passivity of the model:
 
         >>> nw_3port = skrf.Network('my3port.s3p')
-        >>> vf = skrf.VectorFitting(nw_3port)
+        >>> vf = skrf.vectorFitting.VectorFitting(nw_3port)
         >>> vf.vector_fit(n_poles_real=1, n_poles_cmplx=4)
         >>> vf.passivity_enforce()  # won't do anything if model is already passive
 
@@ -1894,14 +1894,14 @@ class VectorFitting:
         Load and fit the `Network`, then export the model parameters to a .npz file:
 
         >>> nw_3port = skrf.Network('my3port.s3p')
-        >>> vf = skrf.VectorFitting(nw_3port)
+        >>> vf = skrf.vectorFitting.VectorFitting(nw_3port)
         >>> vf.vector_fit(n_poles_real=1, n_poles_cmplx=4)
-        >>> vf.write_npz('./data/')
+        >>> vf.write_npz('.')
 
         The filename depends on the network name stored in `nw_3port.name` and will have the prefix `coefficients_`, for
         example `coefficients_my3port.npz`. The coefficients can then be read using NumPy's load() function:
 
-        >>> coeffs = numpy.load('./data/coefficients_my3port.npz')
+        >>> coeffs = np.load('coefficients_my3port.npz')
         >>> poles = coeffs['poles']
         >>> residues = coeffs['residues']
         >>> prop_coeffs = coeffs['proportionals']
@@ -1966,13 +1966,13 @@ class VectorFitting:
         --------
         Create an empty `VectorFitting` instance (with or without the fitted `Network`) and load the model parameters:
 
-        >>> vf = skrf.VectorFitting(None)
-        >>> vf.read_npz('./data/coefficients_my3port.npz')
+        >>> vf = skrf.vectorFitting.VectorFitting(None)
+        >>> vf.read_npz('coefficients_my3port.npz')
 
         This can be useful to analyze or process a previous vector fit instead of fitting it again, which sometimes
         takes a long time. For example, the model passivity can be evaluated and enforced:
 
-        >>> vf.passivity_enforce()
+        >>> vf.passivity_enforce(f_max=10e9)
         """
 
         with np.load(file) as data:
@@ -2028,9 +2028,9 @@ class VectorFitting:
         Get fitted S11 at 101 frequencies from 0 Hz to 10 GHz:
 
         >>> import skrf
-        >>> vf = skrf.VectorFitting(skrf.data.ring_slot)
+        >>> vf = skrf.vectorFitting.VectorFitting(skrf.data.ring_slot)
         >>> vf.vector_fit(3, 0)
-        >>> s11_fit = vf.get_model_response(0, 0, numpy.linspace(0, 10e9, 101))
+        >>> s11_fit = vf.get_model_response(0, 0, np.linspace(0, 10e9, 101))
         """
 
         if self.poles is None:
@@ -2517,9 +2517,9 @@ class VectorFitting:
         Load and fit the `Network`, then export the equivalent subcircuit:
 
         >>> nw_3port = skrf.Network('my3port.s3p')
-        >>> vf = skrf.VectorFitting(nw_3port)
+        >>> vf = skrf.vectorFitting.VectorFitting(nw_3port)
         >>> vf.auto_fit()
-        >>> vf.write_spice_subcircuit_s('/my3port_model.sp')
+        >>> vf.write_spice_subcircuit_s('my3port_model.sp')
 
         References
         ----------
@@ -2715,10 +2715,10 @@ class VectorFittingParametric:
         `VectorFittingParametric` instance and perform the fit. Afterward, the parametric model can be evaluated
         (interpolated) at arbitrary values for each parameter:
 
-        >>> nwset = NetworkSet([Network('file1_2.s4p', params={'a': 1.2}),
-        >>>                     Network('file1_4.s4p', params={'a': 1.4}),
-        >>>                     Network('file1_6.s4p', params={'a': 1.6})])
-        >>> vfparam = VectorFittingParametric(nwset)
+        >>> nwset = rf.networkSet.NetworkSet([rf.Network('file1_2.s4p', params={'a': 1.2}),
+        ...                                   rf.Network('file1_4.s4p', params={'a': 1.4}),
+        ...                                   rf.Network('file1_6.s4p', params={'a': 1.6})])
+        >>> vfparam = rf.vectorFitting.VectorFittingParametric(nwset)
         >>> vfparam.auto_fit()
         >>> model = vfparam.get_model_response(params={'a': 1.27}, freqs=np.linspace(0, 10e9, 101))
 
@@ -2943,11 +2943,14 @@ class VectorFittingParametric:
 
         Examples
         --------
-        >>> vf_param = VectorFittingParametric(nwset)
+        >>> nwset = rf.networkSet.NetworkSet([rf.Network('file1_2.s4p', params={'a': 1.2}),
+        ...                                   rf.Network('file1_4.s4p', params={'a': 1.4}),
+        ...                                   rf.Network('file1_6.s4p', params={'a': 1.6})])
+        >>> vf_param = rf.vectorFitting.VectorFittingParametric(nwset)
         >>> vf_param.auto_fit()
-        >>> vf_local = vf_param.get_local_vectorfit({'myparam1': -12, 'myparam2': 5})
+        >>> vf_local = vf_param.get_local_vectorfit({'a': 1.27})
         >>> vf_local.passivity_enforce()
-        >>> vf_local.write_spice_subcircuit_s('model_-12_5.sp')
+        >>> vf_local.write_spice_subcircuit_s('model_1.27.sp')
         """
 
         # copy self.networkset[0] to create a network with the same frequency vector and parameters
@@ -3047,8 +3050,8 @@ class VectorFittingParametric:
         --------
         Create an empty `VectorFittingParametric` instance and load the model parameters:
 
-        >>> vf = VectorFittingParametric(None)
-        >>> vf.read_npz('./data/coefficients_my3port.npz')
+        >>> vf = rf.vectorFitting.VectorFittingParametric(None)
+        >>> vf.read_npz('parametric_model.npz')
         """
 
         with (np.load(file, allow_pickle=True) as data):

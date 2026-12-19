@@ -418,7 +418,7 @@ class Calibration:
 
         Returns
         -------
-        ideal,measured : tuple of skrf.Networks
+        ideal,measured : tuple of skrf.Network
             the ideal and measured networks which were popped out of the
             calibration
 
@@ -455,7 +455,7 @@ class Calibration:
 
         Returns
         -------
-        ideal,corrected : tuple of skrf.Networks
+        ideal,corrected : tuple of skrf.Network
             the ideal and corrected networks which were removed out of the
             calibration
 
@@ -993,6 +993,7 @@ class Calibration:
 
         Examples
         --------
+        >>> from skrf.data import one_port_cal as cal
         >>> cal.name = 'my_cal'
         >>> cal.write()
 
@@ -1080,7 +1081,7 @@ class Calibration:
 
         See Also
         --------
-        Calibration.residual_networks
+        Calibration.residual_ntwks
         """
 
         NetworkSet(self.residual_ntwks).__getattribute__('plot_'+attr)(**kwargs)
@@ -1156,14 +1157,14 @@ class OnePort(Calibration):
     >>> measured = [rf.Network('measured_short.s1p'),
     ...             rf.Network('measured_open.s1p'),
     ...             rf.Network('measured_load.s1p')]
-    >>> cal = rf.OnePort(measured=measured, ideals=ideals)
+    >>> cal = rf.calibration.OnePort(measured=measured, ideals=ideals)
     >>> dut = cal.apply_cal(rf.Network('measured_dut.s1p'))
 
     A fourth standard makes the problem overdetermined, and it is then solved by least squares:
 
     >>> ideals.append(rf.Network('ideal_offset_short.s1p'))
     >>> measured.append(rf.Network('measured_offset_short.s1p'))
-    >>> cal = rf.OnePort(measured=measured, ideals=ideals)
+    >>> cal = rf.calibration.OnePort(measured=measured, ideals=ideals)
     >>> dut = cal.apply_cal(rf.Network('measured_dut.s1p'))
 
     References
@@ -2697,15 +2698,15 @@ class TRL(EightTerm):
 
         Ideals is None, so we assume it's close to a flush short:
 
-        >>> trl = TRL(measured=[thru,reflect,line], ideals=None)
+        >>> trl = rf.calibration.TRL(measured=[thru,reflect,line], ideals=None)
 
         Reflect is given as close to a flush short:
 
-        >>> trl = TRL(measured=[thru,reflect,line], ideals=[None,-1,None])
+        >>> trl = rf.calibration.TRL(measured=[thru,reflect,line], ideals=[None,-1,None])
 
         Reflect is given as close to a flush open:
 
-        >>> trl = TRL(measured=[thru,reflect,line], ideals=[None,+1,None])
+        >>> trl = rf.calibration.TRL(measured=[thru,reflect,line], ideals=[None,+1,None])
 
         See Also
         --------
@@ -3779,13 +3780,13 @@ class TUGMultilineTRL(EightTerm):
 
     Normal multiline TRL calibration:
 
-    >>> cal = rf.TUGMultilineTRL(line_meas=[line1,line2,line3], line_lengths=[0, 1e-3, 5e-3], er_est=4-.0j,
-    >>>        reflect_meas=short, reflect_est=-1, reflect_offset=0)
+    >>> cal = rf.calibration.TUGMultilineTRL(line_meas=[line1,line2,line3], line_lengths=[0, 1e-3, 5e-3], er_est=4-.0j,
+    ...        reflect_meas=short, reflect_est=-1, reflect_offset=0)
     >>> dut_cal = cal.apply_cal(dut)
 
     Case of not using reflect measurements:
 
-    >>> cal = rf.TUGMultilineTRL(line_meas=[line1,line2,line3], line_lengths=[0, 1e-3, 5e-3], er_est=4-.0j)
+    >>> cal = rf.calibration.TUGMultilineTRL(line_meas=[line1,line2,line3], line_lengths=[0, 1e-3, 5e-3], er_est=4-.0j)
     >>> dut_cal = cal.apply_cal(dut)  # only S21 and S12 are correct
 
     References

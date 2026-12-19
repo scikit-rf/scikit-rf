@@ -501,6 +501,7 @@ class Media(ABC):
 
         Examples
         --------
+        >>> my_media = rf.media.DefinedGammaZ0(rf.Frequency(1, 10, 101, 'GHz'), z0=50)
         >>> my_match = my_media.match(2,z0 = 50, name='Super Awesome Match')
 
         """
@@ -1041,6 +1042,7 @@ class Media(ABC):
 
         Examples
         --------
+        >>> my_media = rf.media.DefinedGammaZ0(rf.Frequency(1, 10, 101, 'GHz'), z0=50)
         >>> my_media.line(1, 'mm', z0=100)
         >>> my_media.line(90, 'deg', z0='2') # set z0 as normalized impedance
 
@@ -1118,6 +1120,7 @@ class Media(ABC):
 
         Examples
         --------
+        >>> my_media = rf.media.DefinedGammaZ0(rf.Frequency(1, 10, 101, 'GHz'), z0=50)
         >>> my_media.line_floating(1, 'mm', z0=100)
         >>> my_media.line_floating(90, 'deg', z0='2') # set z0 as normalized impedance
 
@@ -1182,7 +1185,8 @@ class Media(ABC):
 
         Examples
         ----------
-        >>> my_media.delay_load(-.5, 90, 'deg', Z0=50)
+        >>> my_media = rf.media.DefinedGammaZ0(rf.Frequency(1, 10, 101, 'GHz'), z0=50)
+        >>> my_media.delay_load(-.5, 90, 'deg', z0=50)
 
         Notes
         -----
@@ -1779,7 +1783,7 @@ class Media(ABC):
 
         Examples
         --------
-        >>> air = rf.air50
+        >>> air = rf.instances.air50
         >>> l = air.line(1, 'cm')
         >>> d_found = air.extract_distance(l.s21)
         >>> d_found

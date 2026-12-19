@@ -201,25 +201,23 @@ class Touchstone:
         --------
         From filename
 
-        >>> t = rf.Touchstone('network.s2p')
+        >>> t = rf.io.Touchstone('network.s2p')
 
         File encoding can be specified to help parsing the special characters:
 
-        >>> t = rf.Touchstone('network.s2p', encoding='ISO-8859-1')
+        >>> t = rf.io.Touchstone('network.s2p', encoding='ISO-8859-1')
 
         From file-object
 
-        >>> file = open('network.s2p')
-        >>> t = rf.Touchstone(file)
+        >>> with open('network.s2p') as file:
+        ...     t = rf.io.Touchstone(file)
 
         From a io.StringIO object
 
-        >>> link = 'https://raw.githubusercontent.com/scikit-rf/scikit-rf/master/examples/
-            basic_touchstone_plotting/horn antenna.s1p'
-        >>> r = requests.get(link)
-        >>> stringio = io.StringIO(r.text)
+        >>> import io
+        >>> stringio = io.StringIO('# GHz S RI R 50\\n1 0.5 0\\n2 0.4 0')
         >>> stringio.name = 'horn.s1p'  # must be provided for the Touchstone parser
-        >>> horn = rf.Touchstone(stringio)
+        >>> horn = rf.io.Touchstone(stringio)
 
         """
         ## file format version.
@@ -861,7 +859,8 @@ class Touchstone:
 
         Examples
         --------
-        >>> f, a = self.sgetparameter_arrays()
+        >>> t = rf.io.Touchstone('network.s2p')
+        >>> f, a = t.get_sparameter_arrays()
         >>> s11 = a[:, 0, 0]
 
         """
@@ -917,7 +916,7 @@ def hfss_touchstone_2_gamma_z0(filename: str) -> tuple[np.ndarray, np.ndarray, n
 
     Examples
     --------
-    >>> f,gamm,z0 = rf.hfss_touchstone_2_gamma_z0('line.s2p')
+    >>> f,gamm,z0 = rf.io.hfss_touchstone_2_gamma_z0('hfss_twoport.s2p')
     """
     ntwk = Network(filename)
 
@@ -941,7 +940,7 @@ def hfss_touchstone_2_media(filename: str) -> list[DefinedGammaZ0]:
 
     Examples
     --------
-    >>> port1_media, port2_media = rf.hfss_touchstone_2_media('line.s2p')
+    >>> port1_media, port2_media = rf.io.hfss_touchstone_2_media('hfss_twoport.s2p')
 
     See Also
     --------
@@ -979,7 +978,7 @@ def hfss_touchstone_2_network(filename: str) -> Network:
 
     Examples
     --------
-    >>> my_network = rf.hfss_touchstone_2_network('DUT.s2p')
+    >>> my_network = rf.io.hfss_touchstone_2_network('DUT.s2p')
 
     See Also
     --------
@@ -995,7 +994,7 @@ def read_zipped_touchstones(
     encoding: str | None = None,
 ) -> dict[str, Network]:
     """
-    similar to skrf.io.read_all_networks, which works for directories but only for Touchstones in ziparchives.
+    similar to skrf.io.general.read_all_networks, which works for directories but only for Touchstones in ziparchives.
 
     Parameters
     ----------

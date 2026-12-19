@@ -236,8 +236,9 @@ class Freespace(Media):
 
         Examples
         --------
+        >>> wg = rf.media.Freespace(rf.Frequency(75, 110, 101, 'GHz'))
         >>> wg.rho = 2.8e-8
-        >>> wg.rho = 2.8e-8 * ones(len(wg.frequency))
+        >>> wg.rho = 2.8e-8 * np.ones(len(wg.frequency))
         >>> wg.rho = 'al'
         >>> wg.rho = 'aluminum'
         """

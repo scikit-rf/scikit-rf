@@ -779,15 +779,15 @@ def shade_bands(edges: NumberLike, y_range: tuple | None = None,
         see matplotlib.cm  or matplotlib.colormaps for acceptable values.
         Default is 'prism'.
     \*\*kwargs : key word arguments
-        passed to `matplotlib.fill_between`
+        passed to `matplotlib.pyplot.fill_between`
 
     Examples
     --------
-    >>> rf.shade_bands([325,500,750,1100], alpha=.2)
+    >>> rf.plotting.shade_bands([325,500,750,1100], alpha=.2)
     """
     import matplotlib.pyplot as plt
 
-    cmap = plt.cm.get_cmap(cmap)
+    cmap = plt.get_cmap(cmap)
     if not isinstance(y_range, tuple | list) or (len(y_range) != 2):
         y_range=plt.gca().get_ylim()
     axis = plt.axis()
@@ -862,7 +862,7 @@ def add_markers_to_lines(ax: Axes = None,
         Default is current axe gca()
     marker_list : list of string, optional
         list of marker characters. Default is ['o', 'D', 's', '+', 'x'].
-        see matplotlib.plot help for possible marker characters
+        see matplotlib.pyplot.plot help for possible marker characters
     markevery : int, optional.
         markevery number of points with a marker.
         Default is 10.
@@ -938,7 +938,9 @@ def func_on_all_figs(func: Callable, *args, **kwargs):
 
     Examples
     --------
-    >>> rf.func_on_all_figs(grid, alpha=.3)
+    >>> import matplotlib.pyplot as plt
+    >>> rf.data.ring_slot.plot_s_db()
+    >>> rf.plotting.func_on_all_figs(plt.grid, alpha=.3)
     """
     import matplotlib.pyplot as plt
 
@@ -1173,18 +1175,19 @@ def plot_s_smith(netw: Network, m=None, n=None,r=1, ax=None, show_legend=True,\
         draw VSWR circles. If True, default values are used.
 
     \*args : arguments, optional
-            passed to the matplotlib.plot command
+            passed to the matplotlib.pyplot.plot command
     \*\*kwargs : keyword arguments, optional
-            passed to the matplotlib.plot command
+            passed to the matplotlib.pyplot.plot command
 
 
     See Also
     --------
-    plot_vs_frequency_generic - generic plotting function
+    plot_smith - plot complex data on a smith chart
     smith -  draws a smith chart
 
     Examples
     --------
+    >>> myntwk = rf.data.ring_slot
     >>> myntwk.plot_s_smith()
     >>> myntwk.plot_s_smith(m=0,n=1,color='b', marker='x')
     """
@@ -1245,9 +1248,9 @@ def plot_it_all(netw: Network, *args, **kwargs):
     Parameters
     ----------
     \*args : arguments, optional
-            passed to the matplotlib.plot command
+            passed to the matplotlib.pyplot.plot command
     \*\*kwargs : keyword arguments, optional
-            passed to the matplotlib.plot command
+            passed to the matplotlib.pyplot.plot command
 
     See Also
     --------
@@ -1343,6 +1346,7 @@ def animate(self: NetworkSet, attr: str = 's_deg', ylims: tuple = (-5, 5),
 
     Examples
     --------
+    >>> ns = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
     >>> ns.animate('s_deg', ylims=(-5,5), label=None)
 
     """
@@ -1415,7 +1419,7 @@ def plot_uncertainty_bounds_component(
     n_deviations : int
         number of std deviations to plot as bounds
     alpha : float
-        passed to matplotlib.fill_between() command. [number, 0-1]
+        passed to matplotlib.pyplot.fill_between() command. [number, 0-1]
     color_error : str
         color of the +- std dev fill shading. Default is None.
     markevery_error : float
@@ -1535,7 +1539,7 @@ def plot_minmax_bounds_component(self: NetworkSet, attribute: PrimaryPropertiesT
     type : str
         ['shade' | 'bar'], type of plot to draw
     alpha : float
-        passed to matplotlib.fill_between() command. [number, 0-1]
+        passed to matplotlib.pyplot.fill_between() command. [number, 0-1]
     color_error : str
         color of the min/max fill shading. Default is None.
     markevery_error : float
@@ -1789,7 +1793,7 @@ def signature(self: NetworkSet, m: int = 0, n: int = 0, component: str = 's_mag'
         Default is None.
     vs_time: Boolean, optional.
         if True, then we assume each Network.name was made with
-        rf.now_string, and we make the y-axis a datetime axis.
+        rf.util.now_string, and we make the y-axis a datetime axis.
         Default is False.
     cbar_label: String or None, optional
         label for the colorbar. Default is None
@@ -1873,7 +1877,7 @@ def plot_contour(freq: Frequency,
     title : str, optional
         Figure title. The default is ''.
     \*\*kwargs : dict
-        Other parameters passed to `matplotlib.plot()`.
+        Other parameters passed to `matplotlib.pyplot.plot()`.
 
     Returns
     -------
@@ -1924,12 +1928,12 @@ def plot_prop_complex(netw: Network, prop_name: str,
                     m=None, n=None, ax=None,
                     show_legend=True, **kwargs):
     r"""
-    plot the Network attribute :attr:`{}` vs frequency.
+    Plot a network parameter in the complex plane.
 
     Parameters
     ----------
-    attribute : string
-        Network attribute to plot
+    prop_name : string
+        Network parameter to plot, such as 's' or 'z'
     m : int, optional
         first index of s-parameter matrix, if None will use all
     n : int, optional
@@ -1942,17 +1946,17 @@ def plot_prop_complex(netw: Network, prop_name: str,
         the y-axis label
 
     \*args,\**kwargs : arguments, keyword arguments
-        passed to :func:`matplotlib.plot`
+        passed to :func:`matplotlib.pyplot.plot`
 
     Note
     ----
-    This function is dynamically generated upon Network
-    initialization. This is accomplished by calling
-    :func:`plot_vs_frequency_generic`
+    The methods of :class:`~skrf.network.Network` such as `plot_s_complex` call this function
+    with `prop_name` already set. The plot is drawn by :func:`~skrf.plotting.plot_complex_rectangular`.
 
     Examples
     --------
-    >>> myntwk.plot_{}(m=1,n=0,color='r')
+    >>> myntwk = rf.data.ring_slot
+    >>> myntwk.plot_s_complex(m=1,n=0,color='r')
     """
 
     # create index lists, if not provided by user
@@ -1989,12 +1993,12 @@ def plot_prop_polar(netw: Network, prop_name: str,
                     show_legend=True, **kwargs):
 
     r"""
-    plot the Network attribute :attr:`{}` vs frequency.
+    Plot a network parameter in polar coordinates.
 
     Parameters
     ----------
-    attribute : string
-        Network attribute to plot
+    prop_name : string
+        Network parameter to plot, such as 's' or 'z'
     m : int, optional
         first index of s-parameter matrix, if None will use all
     n : int, optional
@@ -2007,17 +2011,17 @@ def plot_prop_polar(netw: Network, prop_name: str,
         the y-axis label
 
     \*args,\**kwargs : arguments, keyword arguments
-        passed to :func:`matplotlib.plot`
+        passed to :func:`matplotlib.pyplot.plot`
 
     Note
     ----
-    This function is dynamically generated upon Network
-    initialization. This is accomplished by calling
-    :func:`plot_vs_frequency_generic`
+    The methods of :class:`~skrf.network.Network` such as `plot_s_polar` call this function
+    with `prop_name` already set. The plot is drawn by :func:`~skrf.plotting.plot_complex_polar`.
 
     Examples
     --------
-    >>> myntwk.plot_{}(m=1,n=0,color='r')
+    >>> myntwk = rf.data.ring_slot
+    >>> myntwk.plot_s_polar(m=1,n=0,color='r')
     """
 
     # create index lists, if not provided by user
