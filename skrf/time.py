@@ -11,6 +11,7 @@ Time domain functions
    :toctree: generated/
 
    time_gate
+   zoom_ifft
    detect_span
    find_n_peaks
    indexes
@@ -486,3 +487,62 @@ def time_gate(ntwk: Network, start: float = None, stop: float = None, center: fl
         raise ValueError('mode should be \'bandpass\' or \'bandstop\'')
 
     return ntwk_gated
+
+
+def zoom_ifft(x: np.ndarray, t_span: tuple[float, float], n: int, step: float, onesided: bool = False) -> np.ndarray:
+    r"""
+    Inverse Fourier transform on an arbitrary, evenly spaced time grid.
+
+    The inverse FFT always returns one full period of :math:`1/step` seconds. This
+    function evaluates the same sum only between `t_span[0]` and `t_span[1]`, with as many points
+    as needed. It uses the chirp Z-transform [#]_, see :func:`scipy.signal.zoom_fft`.
+
+    With :math:`M` frequency points :math:`x_i` it returns
+
+    .. math::
+
+        y(t) = \frac{1}{M} \sum_{i=0}^{M-1} x_i e^{j 2 \pi i \, step \, t}
+
+    or, if `onesided` is True,
+
+    .. math::
+
+        y(t) = \frac{1}{2M - 1} \Re \left( x_0 + 2 \sum_{i=1}^{M-1} x_i e^{j 2 \pi i \, step \, t} \right)
+
+    These are the values of `ifft(x)` and `irfft(x, n=2*M - 1)` at their own time points.
+
+    Parameters
+    ----------
+    x : :class:`numpy.ndarray`
+        Evenly spaced spectrum, with frequency along the first axis.
+    t_span : tuple of float
+        First and last time of the output, in seconds.
+    n : int
+        Number of time points. Both ends of `t_span` are included.
+    step : float
+        Frequency step in Hz.
+    onesided : bool
+        If True, `x` is the positive half of the spectrum of a real signal, starting at 0 Hz.
+        If False, `x` is the whole spectrum. (Default is False)
+
+    Returns
+    -------
+    y : :class:`numpy.ndarray`
+        Time domain signal at `np.linspace(*t_span, n)`. Real if `onesided` is True.
+
+    Note
+    ----
+    The signal is periodic in time with a period of `1/step`.
+
+    References
+    ----------
+    .. [#] L. Rabiner, R. Schafer and C. Rader, "The chirp z-transform algorithm,"
+        IEEE Transactions on Audio and Electroacoustics, vol. 17, no. 2, pp. 86-92, June 1969.
+
+    """
+    start, stop = t_span
+    # zoom_fft uses exp(-j...), so negative times give the inverse transform
+    y = scipy.signal.zoom_fft(x, [-start, -stop], m=n, fs=1 / step, endpoint=True, axis=0)
+    if onesided:
+        return (2 * y - x[0]).real / (2 * len(x) - 1)
+    return y / len(x)
