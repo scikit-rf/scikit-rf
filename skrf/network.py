@@ -2969,7 +2969,7 @@ class Network:
             if ntwk.number_of_ports == 2:
                 # write noise data if it exists
                 if ntwk.noisy and write_noise:
-                    self._write_noisedata(output, format_spec_nf_freq, format_spec_nf_min,
+                    ntwk._write_noisedata(output, format_spec_nf_freq, format_spec_nf_min,
                                           format_spec_g_opt_mag, format_spec_g_opt_phase,
                                           format_spec_rn, version)
 
