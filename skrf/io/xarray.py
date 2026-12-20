@@ -370,6 +370,7 @@ def to_xarray(obj, params: str | list[str] | None = None, projs: str | list[str]
 
     Examples
     --------
+    >>> from skrf.io.xarray import to_xarray
     >>> ds = to_xarray(rf.data.ring_slot)
     >>> ds['s'].sel(m=2, n=1, f_hz=80e9, method='nearest')
 
@@ -510,6 +511,7 @@ def add_params(ds: xr.Dataset, *params: str) -> xr.Dataset:
 
     Examples
     --------
+    >>> from skrf.io.xarray import add_params, to_xarray
     >>> ds = add_params(to_xarray(rf.data.ring_slot), 'z', 'y')
     >>> ds['z'].sel(m=1, n=1)
 
@@ -548,6 +550,7 @@ def add_proj(ds: xr.Dataset, *projections: str, params: str | list[str] | None =
 
     Examples
     --------
+    >>> from skrf.io.xarray import add_params, add_proj, to_xarray
     >>> ds = add_proj(to_xarray(rf.data.ring_slot), 'db', 'deg')
     >>> ds['s_db'].sel(m=2, n=1).plot(x='f_scaled')
 
@@ -602,6 +605,7 @@ def write_zarr(store, obj, **kwargs) -> None:
 
     Examples
     --------
+    >>> from skrf.io.xarray import write_zarr
     >>> write_zarr('ring_slot.zarr', rf.data.ring_slot)
 
     """
@@ -642,6 +646,8 @@ def read_zarr(store, ignore_version: bool = False, **kwargs):
 
     Examples
     --------
+    >>> from skrf.io.xarray import read_zarr, write_zarr
+    >>> write_zarr('ring_slot.zarr', rf.data.ring_slot)
     >>> ntwk = read_zarr('ring_slot.zarr')
 
     """
