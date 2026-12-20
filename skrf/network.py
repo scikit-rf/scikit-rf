@@ -2996,7 +2996,9 @@ class Network:
             new.noise = None
             new.resample(self.f_noise)
             new.noise = self.noise
-        for f, nf, g_opt, rn, z0 in zip(new.f_noise.f_scaled, new.nfmin_db, new.g_opt, new.rn, new.z0):
+        # The option line specifies one frequency unit for both network and noise data.
+        noise_frequencies = new.f_noise.f / self.frequency.multiplier
+        for f, nf, g_opt, rn, z0 in zip(noise_frequencies, new.nfmin_db, new.g_opt, new.rn, new.z0):
             effective_rn = rn if version in {"2.0", "2.1"} else rn/z0[0].real
             output.write(format_spec_nf_freq.format(f) + ' ' \
                     + format_spec_nf_min.format(nf) + ' ' \

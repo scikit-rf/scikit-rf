@@ -706,6 +706,16 @@ class NetworkTestCase(unittest.TestCase):
             np.testing.assert_array_equal(restored.f_noise.f, network.f_noise.f)
             np.testing.assert_allclose(restored.noise, network.noise, rtol=1e-12, atol=0)
 
+    def test_write_touchstone_noise_frequency_unit(self):
+        network = self.ntwk_noise
+        network.f_noise.unit = "MHz"
+        for version in ("1.0", "2.0", "2.1"):
+            with self.subTest(version=version):
+                stream = io.StringIO(network.write_touchstone(return_string=True, version=version))
+                stream.name = "sample.s2p"
+                restored = rf.Network(stream)
+                np.testing.assert_array_equal(restored.f_noise.f, network.f_noise.f)
+
     def test_write_touchstone_noisy(self):
         ntwk = self.ntwk_noise
 
