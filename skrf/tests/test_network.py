@@ -2755,6 +2755,18 @@ class NetworkTestCase(unittest.TestCase):
             self.assertTrue(abs(nfmin_set - nfmin_rb) < 1.e-2, 'nf not retrieved by noise deembed')
             self.assertTrue(abs(gamma_opt_rb.s[0,0,0] - gamma_opt_set) < 1.e-1, 'nf not retrieved by noise deembed')
 
+    def test_interpolate_at_single_noise_frequency(self):
+        frequency = rf.Frequency.from_f([75, 76], unit="GHz")
+        s = np.tile([[[0.1, 0.02], [0.75, 0.1j]]], (2, 1, 1))
+        network = rf.Network(frequency=frequency, s=s, z0=50)
+        network.set_noise_a(rf.Frequency.from_f([76000], unit="MHz"), 3.3, 0.2 + 0.2j, 250)
+
+        result = network.interpolate(rf.Frequency.from_f([76], unit="GHz"))
+
+        np.testing.assert_array_equal(result.noise, network.noise)
+        np.testing.assert_allclose(result.nfmin_db, [3.3])
+        self.assertFalse(np.shares_memory(result.noise, network.noise))
+
     def test_noise_interpolation(self):
 
         # Get a handle for the test network. Note that the s-parameter frequency range is beyond that of the NF data
