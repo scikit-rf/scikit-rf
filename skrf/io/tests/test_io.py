@@ -169,6 +169,28 @@ class IOTestCase(unittest.TestCase):
         self.assertEqual(actual.s_def, 'pseudo')
         np.testing.assert_allclose(actual.z, given.z)
 
+    def test_json_roundtrip_noise(self):
+        given = rf.Network(frequency=rf.Frequency(1, 4, 4, unit='GHz'), s=np.zeros((4, 2, 2)),
+                           noise_interp_kind='nearest', noise_fill_value=1+2j)
+        given.set_noise_a(rf.Frequency(1500, 3500, 2, unit='MHz'), nfmin_db=[1, 2], gamma_opt=0.2j, rn=5)
+
+        actual = rf.io.general.from_json_string(rf.io.general.to_json_string(given))
+
+        self.assertTrue(actual.noisy)
+        self.assertEqual(actual.noise_freq, given.noise_freq)
+        self.assertEqual(actual.noise_freq.unit, given.noise_freq.unit)
+        np.testing.assert_array_equal(actual.noise, given.noise)
+        np.testing.assert_array_equal(actual.n, given.n)
+
+    def test_json_roundtrip_real_noise(self):
+        given = rf.Network(frequency=self.freq, s=np.zeros((len(self.freq), 2, 2)))
+        given.noise_freq = rf.Frequency.from_f([90], unit='GHz')
+        given.noise = np.eye(2)[None, :, :]
+
+        actual = rf.io.general.from_json_string(rf.io.general.to_json_string(given))
+
+        np.testing.assert_array_equal(actual.noise, given.noise)
+
     def test_touchstone_get_comment_variables(self):
         """
         Tests if comments are parsed correctly with get_comment_variables() method.
