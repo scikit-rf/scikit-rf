@@ -3325,8 +3325,11 @@ class Network:
         # interpolate noise data too
         if self.noisy:
           f_noise = self.noise_freq.f
-          f_noise_new = new_frequency.f
-          noise_new = f_interp(f_noise, self.noise, axis=0, **kwargs)(f_noise_new)
+          if f_noise.size == 1 and np.array_equal(f_noise, f_new):
+              # Keep the copied sample. Linear interpolation needs two points.
+              noise_new = result.noise
+          else:
+              noise_new = f_interp(f_noise, self.noise, axis=0, **kwargs)(f_new)
 
         if return_array:
             return x_new
