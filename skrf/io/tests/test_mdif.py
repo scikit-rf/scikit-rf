@@ -152,6 +152,21 @@ class MdifTestCase(unittest.TestCase):
             for n1, n2 in zip(nset1, nset4):
                 np.testing.assert_allclose(n1.noise, n2.noise)
 
+    def test_write_mixed_noise(self):
+        noisy = rf.Network(os.path.join(os.path.dirname(__file__), "ts", "ex_18.s2p"))
+        quiet = rf.Network(frequency=noisy.frequency, s=noisy.s, name="quiet")
+        with tempfile.TemporaryDirectory() as tempdir:
+            path = os.path.join(tempdir, "mixed.mdf")
+            for networks in ([quiet, noisy], [noisy, quiet]):
+                with self.subTest(noisy_first=networks[0].noisy):
+                    NetworkSet(networks).write_mdif(path)
+                    restored = NetworkSet.from_mdif(path)
+                    self.assertEqual([n.noisy for n in restored], [n.noisy for n in networks])
+                    for original, actual in zip(networks, restored):
+                        if original.noisy:
+                            np.testing.assert_allclose(actual.noise_freq.f, original.noise_freq.f)
+                            np.testing.assert_allclose(actual.noise, original.noise)
+
     def test_noise_input_units_are_independent_of_configured_unit(self):
         path = os.path.join(os.path.dirname(__file__), "ts", "ex_18.s2p")
         with patch.object(rf.constants, "FREQ_UNIT_DEFAULT", None):

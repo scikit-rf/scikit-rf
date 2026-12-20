@@ -491,7 +491,6 @@ class Mdif:
                 mdif.write(f"! {c}\n")
 
             nports = ns[0].nports
-            is_noisy = ns[0].noisy
 
             optionstring = Mdif.__create_optionstring(nports)
 
@@ -518,7 +517,7 @@ class Mdif:
                 data = ntwk.write_touchstone(return_string=True, write_noise=False, **kwargs)
                 mdif.write(data)
 
-                if is_noisy:
+                if ntwk.noisy:
                     # this "END" terminates "ACDATA" (s-parameters) and begins noise ("NDATA")
                     mdif.write("END\n\nBEGIN NDATA\n")
                     mdif.write("%F nfmin n11x n11y rn\n")
