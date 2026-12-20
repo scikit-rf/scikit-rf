@@ -884,4 +884,14 @@ def from_json_string(obj_string):
     ntwk.port_names = obj.get('_port_names', obj.get('port_names'))
     ntwk.frequency = Frequency.from_f(np.array(obj['_frequency']['flist']),
                                          unit=obj['_frequency']['funit'])
+    if obj.get('noise') is not None and obj.get('noise_freq') is not None:
+        # Noise samples can have a different frequency grid from the S-parameters.
+        freq = obj['noise_freq']
+        ntwk.noise_freq = Frequency.from_f(freq['flist'], unit=freq['funit'])
+        noise = np.asarray(obj['noise'])
+        # TouchstoneEncoder adds a [real, imag] pair only for complex entries.
+        ntwk.noise = noise[..., 0] + 1j * noise[..., 1] if noise.ndim == 4 else noise
+        ntwk.noise_interp_kind = obj.get('noise_interp_kind', ntwk.noise_interp_kind)
+        fill = obj.get('noise_fill_value', ntwk.noise_fill_value)
+        ntwk.noise_fill_value = complex(*fill) if isinstance(fill, list) else fill
     return ntwk
