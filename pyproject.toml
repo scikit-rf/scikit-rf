@@ -49,10 +49,12 @@ dev = [
   { include-group = "testspice" },
 ]
 docs = [
+    "build >=1.0",
     "ipython >=7",
     "ipykernel >=6.15",
     "ipywidgets >=8.0.2",
     "python-ivi >=0.14.9",
+    "marimo>=0.25.2",
     "nbval >=0.9",
     "jupyter-client >=7.3.5",
     "shibuya >=2026.7.12",
