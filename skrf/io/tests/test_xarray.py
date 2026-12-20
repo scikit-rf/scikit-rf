@@ -5,7 +5,18 @@ import pytest
 
 import skrf as rf
 from skrf.calibration import EightTerm, OnePort, SixteenTerm, TwelveTerm
-from skrf.io.xarray import PARAMS, PROJECTIONS, add_params, add_proj, from_xarray, read_zarr, to_xarray, write_zarr
+from skrf.circuit import Circuit
+from skrf.io.xarray import (
+    FORMAT_VERSION,
+    PARAMS,
+    PROJECTIONS,
+    add_params,
+    add_proj,
+    from_xarray,
+    read_zarr,
+    to_xarray,
+    write_zarr,
+)
 from skrf.networkSet import NetworkSet
 
 xr = pytest.importorskip('xarray')
@@ -226,6 +237,70 @@ def test_calibration_not_implemented(frequency):
     cal = rf.calibration.TwoPortOnePath.from_coefs(frequency, coefs, n_thrus=1)
     with pytest.raises(NotImplementedError):
         to_xarray(cal)
+
+
+def assert_circuits_equal(a, b):
+    assert a.name == b.name
+    assert a.temperature == b.temperature
+    assert [[(n.name, p) for n, p in cnx] for cnx in a.connections] == \
+        [[(n.name, p) for n, p in cnx] for cnx in b.connections]
+    for ntwk_a, ntwk_b in zip(a.networks_list(), b.networks_list(), strict=True):
+        assert_networks_equal(ntwk_a, ntwk_b)
+        assert ntwk_a._ext_attrs == ntwk_b._ext_attrs
+    assert a.port_names == b.port_names
+    np.testing.assert_allclose(a.s_external, b.s_external)
+
+
+@pytest.fixture
+def circuit(network):
+    frequency = network.frequency
+    port1 = Circuit.Port(frequency, 'port1', z0=50)
+    port2 = Circuit.Port(frequency, 'port2', z0=75)
+    shunt = Circuit.SeriesImpedance(frequency, 100, 'shunt')
+    ground = Circuit.Ground(frequency, 'ground')
+    stub = random_network(frequency, 1, np.random.default_rng(10))
+    stub.name = 'stub'
+    return Circuit([
+        [(port1, 0), (network, 0), (stub, 0)],
+        [(network, 1), (shunt, 0), (port2, 0)],
+        [(shunt, 1), (ground, 0)],
+    ], name='filter')
+
+
+def test_circuit(circuit, network, tmp_path):
+    ds = to_xarray(circuit)
+    assert [n['name'] for n in ds.attrs['networks']] == ['port1', 'dut', 'stub', 'shunt', 'port2', 'ground']
+    assert ds.attrs['connections'][0] == [[0, 0], [1, 0], [2, 0]]
+    np.testing.assert_array_equal(ds['ntwk1_s'].sel(ntwk1_m=2, ntwk1_n=1).values, network.s[:, 1, 0])
+    assert_circuits_equal(from_xarray(ds), circuit)
+
+    write_zarr(tmp_path / 'circuit.zarr', circuit)
+    result = read_zarr(tmp_path / 'circuit.zarr')
+    assert_circuits_equal(result, circuit)
+    # a Network connected at several places is still one object
+    assert result.connections[0][1][0] is result.connections[1][0][0]
+
+
+def test_circuit_noise(noisy, tmp_path):
+    noisy.name = 'lna'
+    port1, port2 = (Circuit.Port(noisy.frequency, f'port{i}') for i in (1, 2))
+    circuit = Circuit([[(port1, 0), (noisy, 0)], [(noisy, 1), (port2, 0)]], temperature=290.0)
+    write_zarr(tmp_path / 'circuit.zarr', circuit)
+    assert_circuits_equal(read_zarr(tmp_path / 'circuit.zarr'), circuit)
+
+
+def test_circuit_port_network(frequency):
+    """A Circuit port stored on its own can still be used as one."""
+    port = from_xarray(to_xarray(Circuit.Port(frequency, 'port1')))
+    assert Circuit._is_port(port)
+
+
+def test_format_version(network, circuit, tmp_path):
+    for obj in (network.frequency, network, NetworkSet([network]), circuit):
+        write_zarr(tmp_path / 'obj.zarr', obj)
+        attrs = zarr.open_group(tmp_path / 'obj.zarr', mode='r').attrs
+        assert attrs['skrf_format'] == FORMAT_VERSION
+        assert attrs['skrf_version'] == rf.__version__
 
 
 def test_object_not_implemented():

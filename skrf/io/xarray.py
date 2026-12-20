@@ -14,9 +14,17 @@ any tool that reads Zarr. Complex values are stored as complex numbers.
 
 This needs the ``xarray`` extra: ``pip install scikit-rf[xarray]``.
 
+.. warning::
+   This module is experimental: its functions and the layout of the files may
+   still change. Every Dataset and file records the version of its layout
+   (``skrf_format``, see :data:`FORMAT_VERSION`) and the version of skrf that
+   wrote it (``skrf_version``), so that a layout skrf does not know raises an
+   error instead of being misread. Keep the original data too.
+
 Supported objects are :class:`~skrf.frequency.Frequency`,
-:class:`~skrf.network.Network`, :class:`~skrf.networkSet.NetworkSet` and
-the calibrations listed in :data:`CALIBRATIONS`.
+:class:`~skrf.network.Network`, :class:`~skrf.networkSet.NetworkSet`,
+:class:`~skrf.circuit.Circuit` and the calibrations listed in
+:data:`CALIBRATIONS`.
 
 .. autosummary::
    :toctree: generated/
@@ -55,8 +63,14 @@ from ..networkSet import NetworkSet
 if TYPE_CHECKING:
     import xarray as xr
 
+    from ..circuit import Circuit
+
 FORMAT_VERSION = 1
-"""Version of the layout written by this module."""
+"""Version of the layout written by this module, stored as ``skrf_format``.
+
+Increase it with any change that the previous :func:`from_xarray` would misread,
+and make :func:`from_xarray` convert, or refuse, the older layouts.
+"""
 
 PARAMS = tuple(p for p in Network.PRIMARY_PROPERTIES if p != 's')
 """Network parameters :func:`add_params` can add, such as ``'z'``, ``'y'`` and ``'a'`` (ABCD)."""
@@ -125,6 +139,8 @@ def _network_attrs(ntwk: Network) -> dict:
         'port_modes': [str(m) for m in ntwk.port_modes],
         'noise_interp_kind': _check_value(ntwk.noise_interp_kind, 'Network.noise_interp_kind'),
         'noise_fill_value': [fill_value.real, fill_value.imag],
+        # marks the ports, grounds and opens of a Circuit
+        'ext_attrs': {k: bool(v) for k, v in ntwk._ext_attrs.items()},
     }
 
 
@@ -137,6 +153,7 @@ def _network(frequency: Frequency, s: np.ndarray, z0: np.ndarray, attrs: dict, p
     ntwk.port_modes = np.array(attrs['port_modes'])
     if attrs['port_names'] is not None:
         ntwk.port_names = attrs['port_names']
+    ntwk._ext_attrs = dict(attrs['ext_attrs'])
     return ntwk
 
 
@@ -228,6 +245,47 @@ def _networkset_from_xarray(ds: xr.Dataset) -> NetworkSet:
     return NetworkSet(ntwks, name=ds.attrs['name'])
 
 
+def _circuit_to_xarray(circuit: Circuit) -> xr.Dataset:
+    xr = _xarray()
+    # by identity, as Networks of the same name can differ
+    ntwks = list({id(ntwk): ntwk for cnx in circuit.connections for ntwk, _ in cnx}.values())
+    index = {id(ntwk): i for i, ntwk in enumerate(ntwks)}
+    data_vars = {}
+    coords = _frequency_coords(circuit.frequency)
+    networks = []
+    for i, ntwk in enumerate(ntwks):
+        # the Networks share the frequency, but can differ in number of ports and noise frequencies
+        ds = _network_to_xarray(ntwk).drop_vars(['f_hz', 'f_scaled'])
+        ds = ds.rename({name: f'ntwk{i}_{name}' for name in ds.variables})
+        data_vars.update({name: ds[name].variable for name in ds.data_vars})
+        coords.update({name: ds[name].variable for name in ds.coords})
+        networks.append({**_network_attrs(ntwk), 'params': _check_params(ntwk.params), 'f_unit': ntwk.frequency.unit})
+    return xr.Dataset(
+        data_vars=data_vars,
+        coords=coords,
+        attrs=_attrs('Circuit', name=_check_value(circuit.name, 'Circuit.name'),
+                     temperature=_check_value(circuit.temperature, 'Circuit.temperature'),
+                     networks=networks,
+                     connections=[[[index[id(ntwk)], int(port)] for ntwk, port in cnx] for cnx in circuit.connections]),
+    )
+
+
+def _circuit_from_xarray(ds: xr.Dataset) -> Circuit:
+    from ..circuit import Circuit
+
+    ntwks = []
+    for i, attrs in enumerate(ds.attrs['networks']):
+        noise = {}
+        if f'ntwk{i}_noise' in ds:
+            noise = {'noise_freq': _frequency(ds, f'ntwk{i}_noise_f_hz'), 'noise': ds[f'ntwk{i}_noise'].values}
+        frequency = _frequency(ds)
+        frequency.unit = attrs['f_unit']
+        ntwks.append(_network(frequency, ds[f'ntwk{i}_s'].values, ds[f'ntwk{i}_z0'].values, attrs, attrs['params'],
+                              **noise))
+    connections = [[(ntwks[i], port) for i, port in cnx] for cnx in ds.attrs['connections']]
+    return Circuit(connections, name=ds.attrs['name'], temperature=ds.attrs['temperature'])
+
+
 def _calibration_to_xarray(cal) -> xr.Dataset:
     xr = _xarray()
     cls = type(cal).__name__
@@ -269,7 +327,8 @@ def to_xarray(obj, params: str | list[str] | None = None, projs: str | list[str]
     Parameters
     ----------
     obj : :class:`~skrf.frequency.Frequency`, :class:`~skrf.network.Network`, \
-:class:`~skrf.networkSet.NetworkSet` or :class:`~skrf.calibration.calibration.Calibration`
+:class:`~skrf.networkSet.NetworkSet`, :class:`~skrf.circuit.Circuit` or \
+:class:`~skrf.calibration.calibration.Calibration`
         Object to convert.
     params : str or list of str, optional
         Network parameters to add besides S, such as ``'z'`` or ``['z', 'y']``,
@@ -290,7 +349,12 @@ def to_xarray(obj, params: str | list[str] | None = None, projs: str | list[str]
         of Smn and count from 1, so ``sel(m=2, n=1)`` is S21.
         A NetworkSet adds a leading ``network`` dimension, with the Networks'
         ``params`` as coordinates along it. A Calibration has one variable per
-        error coefficient. Other properties are kept in ``ds.attrs``.
+        error coefficient. A Circuit has the variables of each of its Networks,
+        prefixed with ``ntwk0_``, ``ntwk1_`` and so on, such as ``ntwk0_s`` with
+        dimensions ``(f_hz, ntwk0_m, ntwk0_n)``. ``ds.attrs['networks']`` has
+        their names and other properties, and ``ds.attrs['connections']`` is
+        like ``Circuit.connections``, with the number of each Network in its
+        place. Other properties are kept in ``ds.attrs``.
 
     Raises
     ------
@@ -316,6 +380,7 @@ def to_xarray(obj, params: str | list[str] | None = None, projs: str | list[str]
 
     """
     from ..calibration import Calibration
+    from ..circuit import Circuit
 
     xr = _xarray()
     if isinstance(obj, (Network, NetworkSet)):
@@ -330,6 +395,8 @@ def to_xarray(obj, params: str | list[str] | None = None, projs: str | list[str]
         raise NotImplementedError(f'params and projs are only for Networks and NetworkSets, not {type(obj).__name__}.')
     if isinstance(obj, Frequency):
         return xr.Dataset(coords=_frequency_coords(obj), attrs=_attrs('Frequency'))
+    if isinstance(obj, Circuit):
+        return _circuit_to_xarray(obj)
     if isinstance(obj, Calibration):
         return _calibration_to_xarray(obj)
     raise NotImplementedError(f'{type(obj).__name__} objects are not supported.')
@@ -351,7 +418,8 @@ def from_xarray(ds: xr.Dataset, ignore_version: bool = False):
     Returns
     -------
     obj : :class:`~skrf.frequency.Frequency`, :class:`~skrf.network.Network`, \
-:class:`~skrf.networkSet.NetworkSet` or :class:`~skrf.calibration.calibration.Calibration`
+:class:`~skrf.networkSet.NetworkSet`, :class:`~skrf.circuit.Circuit` or \
+:class:`~skrf.calibration.calibration.Calibration`
         The object, of the type given in ``ds.attrs['skrf_type']``.
 
     Raises
@@ -378,6 +446,7 @@ def from_xarray(ds: xr.Dataset, ignore_version: bool = False):
         'Frequency': _frequency,
         'Network': _network_from_xarray,
         'NetworkSet': _networkset_from_xarray,
+        'Circuit': _circuit_from_xarray,
         'Calibration': _calibration_from_xarray,
     }
     if skrf_type not in readers:

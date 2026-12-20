@@ -14,9 +14,9 @@ can be used to read and write [almost] any skrf object to disk, using the
 :mod:`pickle` module. This should only be used for temporary storage,
 because pickling is not stable over time, as skrf evolves.
 
-To store or share Networks, NetworkSets and Calibrations, use
+To store or share Networks, NetworkSets, Circuits and Calibrations, use
 :func:`~skrf.io.xarray.write_zarr` and :func:`~skrf.io.xarray.read_zarr`
-from :mod:`skrf.io.xarray`.
+from :mod:`skrf.io.xarray`, which is still experimental.
 
 
 .. automodule:: skrf.io.touchstone
