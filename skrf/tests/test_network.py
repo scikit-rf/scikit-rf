@@ -30,6 +30,7 @@ from skrf.network import (
     fix_z0_shape,
     g2s,
     h2s,
+    impedance_mismatch,
     innerconnect,
     n_twoports_2_nport,
     one_port_2_two_port,
@@ -1833,6 +1834,38 @@ class NetworkTestCase(unittest.TestCase):
         rst = ntw_inv ** self.ntwk3
         rst.renormalize(50)
         self.assertEqual(rst, self.ntwk2)
+
+    def test_inv_complex_port_impedance(self):
+        rng = np.random.default_rng(1)
+        freq = rf.Frequency(1, 3, 3, unit='GHz')
+
+        def random_network(z0, s_def):
+            shape = (len(freq), len(z0), len(z0))
+            s = 0.3 * (rng.normal(size=shape) + 1j * rng.normal(size=shape))
+            return rf.Network(frequency=freq, s=s, z0=z0, s_def=s_def)
+
+        two_port = ((50, 75), (30 + 20j, 30 + 20j), (20 + 15j, 70 - 10j))
+        four_port = (20 + 15j, 45 - 5j, 70 - 10j, 90 + 30j)
+        for s_def in S_DEFINITIONS:
+            for z0 in two_port:
+                with self.subTest(s_def=s_def, z0=z0):
+                    a = random_network(z0, s_def)
+                    np.testing.assert_allclose(a.inv.a, np.linalg.inv(a.a))
+                    if not np.any(a.z0.imag):
+                        # unchanged for real port impedances
+                        np.testing.assert_array_equal(a.inv.s, rf.network.inv(a.s))
+                    # direct connection of two ports with the same impedance
+                    thru = impedance_mismatch(a.z0[:, 0], a.z0[:, 0], s_def)
+                    np.testing.assert_allclose((a ** a.inv).s, thru, atol=1e-9)
+
+            for z0, z0_dut in (*((z, (40 - 5j, 60 + 25j)) for z in two_port),
+                               (four_port, (40 - 5j, 60 + 25j, 55 + 1j, 45 - 9j))):
+                with self.subTest(s_def=s_def, z0=z0, deembed=True):
+                    a = random_network(z0, s_def)
+                    b = random_network(z0_dut, s_def)
+                    dut = a.inv ** (a ** b)
+                    dut.renormalize(b.z0)
+                    np.testing.assert_allclose(dut.s, b.s, atol=1e-9)
 
     @pytest.mark.skipif("matplotlib" not in sys.modules, reason="Requires matplotlib in sys.modules.")
     def test_plot_one_port_db(self):
