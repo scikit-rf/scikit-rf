@@ -2188,15 +2188,21 @@ class Network:
         bool : boolean
 
         """
-        M = np.square(self.passivity)
-
-        I = np.identity(M.shape[-1])
-        for f_idx in range(len(M)):
-            D = I - M[f_idx, :, :]  # dissipation matrix
-            if not mf.is_positive_definite(D) \
-                    and not mf.is_positive_semidefinite(mat=D, tol=tol):
-                return False
-        return True
+        if not np.all(np.isfinite(self.s)):
+            return False
+        # Dissipation matrix D = I - S^H S at every frequency (avoids sqrt/square round-trip)
+        D = np.identity(self.s.shape[-1]) - self.s.swapaxes(-1, -2).conj() @ self.s
+        # Fast path: batched Cholesky succeeds iff every frequency point is strictly positive definite
+        try:
+            np.linalg.cholesky(D)
+            return True
+        except np.linalg.LinAlgError:
+            pass
+        # Fallback for boundary/lossless networks where D is positive semidefinite within tol
+        try:
+            return bool(np.all(np.linalg.eigvalsh(D) > -tol))
+        except np.linalg.LinAlgError:
+            return False
 
     def is_lossless(self, tol: float = mf.ALMOST_ZERO) -> bool:
         """
@@ -2222,11 +2228,15 @@ class Network:
         ----------
         https://en.wikipedia.org/wiki/Unitary_matrix
         """
-        for f_idx in range(len(self.s)):
-            mat = self.s[f_idx, :, :]
-            if not mf.is_unitary(mat, tol=tol):
-                return False
-        return True
+        if not np.all(np.isfinite(self.s)):
+            return False
+        return bool(
+            np.allclose(
+                self.s.swapaxes(-1, -2).conj() @ self.s,
+                np.identity(self.s.shape[-1]),
+                atol=tol,
+            )
+        )
 
     ## CLASS METHODS
     def copy(self, *, shallow_copy: bool = False) -> Network:
@@ -8650,11 +8660,7 @@ def passivity(s: np.ndarray) -> np.ndarray:
     ------------
     .. [#] http://en.wikipedia.org/wiki/Scattering_parameters#Lossless_networks
     """
-    pas_mat = s.copy()
-    for f in range(len(s)):
-        pas_mat[f, :, :] = np.sqrt(np.dot(s[f, :, :].conj().T, s[f, :, :]))
-
-    return pas_mat
+    return np.sqrt(s.swapaxes(-1, -2).conj() @ s)
 
 
 def reciprocity(s: np.ndarray) -> np.ndarray:
