@@ -239,6 +239,11 @@ class Mdif:
             elif line.strip().lower().startswith('%'):
                 kinds.append(line[1:].split())
 
+            # The kinds of networks with more than two ports can go on over several
+            # lines, with the % on the first of them only (as written by `Mdif.write`)
+            elif kinds and not data_lines and line.strip()[:1].isalpha():
+                kinds.append(line.split())
+
             # Data are described as
             #
             # v_kind1 v_kind2 ...
@@ -277,7 +282,8 @@ class Mdif:
                     s[:,m,n] = values[:, kinds.index(f's[{m+1},{n+1}]') - 1]
 
         # Nport as in AWR MDIF file-format description
-        elif (parameter == 's') and all(k in kinds for k in ['n11x', 'n11y']):
+        # (the port numbers are separated by a _ when there are more than 9 ports)
+        elif (parameter == 's') and any(k in kinds for k in ['n11x', 'n1_1x']):
             rank = round(np.sqrt(sum('n' in s for s in kinds)/2))
             s = values[:,:rank**2].reshape(len(f), rank, rank)
             # if rank is 2 and S21 before S12, swap S21 and S12
