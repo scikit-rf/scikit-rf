@@ -2788,6 +2788,43 @@ class NetworkTestCase(unittest.TestCase):
             self.assertTrue(abs(nfmin_set - nfmin_rb) < 1.e-2, 'nf not retrieved by noise deembed')
             self.assertTrue(abs(gamma_opt_rb.s[0,0,0] - gamma_opt_set) < 1.e-1, 'nf not retrieved by noise deembed')
 
+    def test_connect_deembed_noise(self):
+        freq = rf.Frequency(1, 3, 3, unit='GHz')
+        rng = np.random.default_rng(3)
+
+        def noisy_network(z0):
+            shape = (len(freq), 2, 2)
+            s = 0.3 * (rng.normal(size=shape) + 1j * rng.normal(size=shape))
+            ntwk = rf.Network(frequency=freq, s=s, z0=z0)
+            ntwk.set_noise_a(freq, nfmin_db=np.array([0.5, 0.7, 0.9]),
+                             gamma_opt=np.array([0.2, 0.1 + 0.1j, 0.3]), rn=np.array([5., 6., 7.]))
+            return ntwk
+
+        def inverse(ntwk):
+            # invert with pseudo waves, which cascade for complex port impedances
+            out = ntwk.copy()
+            out.renormalize(out.z0, 'pseudo')
+            out = out.inv
+            out.renormalize(out.z0, 'power')
+            return out
+
+        def deembedded_noise(fixture, measured):
+            # ABCD noise correlation matrix: C_dut = A^-1 (C_measured - C_fixture) A^-H
+            a_inv = np.linalg.inv(fixture.a)
+            return a_inv @ (measured.noise - fixture.noise) @ np.conj(a_inv.transpose(0, 2, 1))
+
+        for z0 in ((30 + 20j, 60 - 10j), (50, 50)):
+            fixture, dut = noisy_network(z0), noisy_network(z0)
+            measured = fixture ** dut
+            expected = deembedded_noise(fixture, measured)
+            with self.subTest(z0=z0):
+                result = inverse(fixture) ** measured
+                np.testing.assert_allclose(result.noise, expected, rtol=1e-9)
+            with self.subTest(z0=z0, frequency_subset=True):
+                with self.assertWarns(UserWarning):
+                    result = inverse(fixture) ** measured[0:2]
+                np.testing.assert_allclose(result.noise[:2], expected[:2], rtol=1e-9)
+
     def test_interpolate_at_single_noise_frequency(self):
         frequency = rf.Frequency.from_f([75, 76], unit="GHz")
         s = np.tile([[[0.1, 0.02], [0.75, 0.1j]]], (2, 1, 1))

@@ -5590,6 +5590,9 @@ def connect(ntwkA: Network, k: int | str, ntwkB: Network, l: int | str, num: int
     >>> ntwkC = rf.network.connect(ntwkA, 'out', ntwkB, 0)
 
     """
+    # read before ntwkA is sliced or converted, copy() does not keep the flag
+    deembed = ntwkA.deembed
+
     # some checking
     try:
         check_frequency_equal(ntwkA, ntwkB)
@@ -5732,7 +5735,7 @@ def connect(ntwkA: Network, k: int | str, ntwkB: Network, l: int | str, num: int
         raise (NotImplementedError)
 
       # interpolate abcd into the set of noise frequencies
-      if ntwkA.deembed:
+      if deembed:
           if ntwkA.frequency.f.size > 1:
               a_real = scipy.interpolate.interp1d(
                   ntwkA.frequency.f,
