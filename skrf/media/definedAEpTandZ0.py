@@ -142,8 +142,8 @@ class DefinedAEpTandZ0(Media):
     >>> DefinedAEpTandZ0(frequency=f, A=1, f_A=1e9, ep_r=3, z0=50)
     >>> DefinedAEpTandZ0(frequency=f, A=1, f_A=1e9, ep_r=3, tand=0.02, z0=50)
     >>> DefinedAEpTandZ0(frequency=f, A=1, f_A=1e9, ep_r=3, tand=0.02, z0=50,
-                        f_low=1e3, f_high=1e12, f_Ep=1e9,
-                        model='djordjevicsvensson')
+    ...                 f_low=1e3, f_high=1e12, f_Ep=1e9,
+    ...                 model='djordjevicsvensson')
 
     References
     ----------

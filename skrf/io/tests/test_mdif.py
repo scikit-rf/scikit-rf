@@ -135,6 +135,25 @@ class MdifTestCase(unittest.TestCase):
         finally:
             os.unlink(path)
 
+    def test_write_and_read_back_multiport(self):
+        """The header of networks with more than two ports is written over several lines."""
+        rng = np.random.default_rng(0)
+        freq = rf.Frequency(1, 2, 3, "GHz")
+        with tempfile.TemporaryDirectory() as tempdir:
+            path = os.path.join(tempdir, "multiport.mdf")
+            for nports in (1, 2, 3, 4, 5, 8, 9, 10):
+                for form in ("ri", "ma", "db"):
+                    with self.subTest(nports=nports, form=form):
+                        s = rng.uniform(-1, 1, (2, 3, nports, nports, 2)) @ [1, 1j]
+                        ns = NetworkSet([rf.Network(frequency=freq, s=s[i], z0=75, name=f"n{i}") for i in range(2)])
+                        ns.write_mdif(path, form=form)
+                        restored = NetworkSet.from_mdif(path)
+                        self.assertEqual(len(restored), 2)
+                        for original, actual in zip(ns, restored):
+                            np.testing.assert_allclose(actual.f, original.f)
+                            np.testing.assert_allclose(actual.s, original.s)
+                            np.testing.assert_allclose(actual.z0, original.z0)
+
     def test_read_and_write_back_noise(self):
         net = rf.Network("skrf/io/tests/ts/ex_18.s2p")
         nset1 = NetworkSet([net.copy() for _i in range(4)])
@@ -151,6 +170,45 @@ class MdifTestCase(unittest.TestCase):
 
             for n1, n2 in zip(nset1, nset4):
                 np.testing.assert_allclose(n1.noise, n2.noise)
+
+    def test_write_non_ascii(self):
+        freq = rf.Frequency(1, 2, 2, "GHz")
+        ns = NetworkSet([rf.Network(frequency=freq, s=[0, 0], name=name) for name in ("5 µm", "測定")])
+        with tempfile.TemporaryDirectory() as tempdir:
+            path = os.path.join(tempdir, "utf8.mdf")
+            ns.write_mdif(path, comments=["Länge in µm"])
+            with open(path, encoding="utf-8") as file:
+                self.assertIn("! Länge in µm\n", file.read())
+            mdif = Mdif(path)
+            self.assertEqual(mdif.comments[0], "Länge in µm")
+            self.assertEqual([n.params["name"] for n in mdif.networks], ["5 µm", "測定"])
+
+    def test_read_encodings(self):
+        content = "! Länge in µm\nVAR x = 1\nBEGIN ACDATA\n# GHz S RI R 50\n% F n11x n11y\n1 0 0\n2 0 0\nEND\n"
+        with tempfile.TemporaryDirectory() as tempdir:
+            for encoding in ("utf-8", "utf-8-sig", "ISO-8859-1"):
+                with self.subTest(encoding=encoding):
+                    path = os.path.join(tempdir, f"{encoding}.mdf")
+                    with open(path, "w", encoding=encoding) as file:
+                        file.write(content)
+                    mdif = Mdif(path)
+                    self.assertEqual(mdif.comments, ["Länge in µm"])
+                    self.assertEqual(mdif.params, ["x"])
+
+    def test_write_mixed_noise(self):
+        noisy = rf.Network(os.path.join(os.path.dirname(__file__), "ts", "ex_18.s2p"))
+        quiet = rf.Network(frequency=noisy.frequency, s=noisy.s, name="quiet")
+        with tempfile.TemporaryDirectory() as tempdir:
+            path = os.path.join(tempdir, "mixed.mdf")
+            for networks in ([quiet, noisy], [noisy, quiet]):
+                with self.subTest(noisy_first=networks[0].noisy):
+                    NetworkSet(networks).write_mdif(path)
+                    restored = NetworkSet.from_mdif(path)
+                    self.assertEqual([n.noisy for n in restored], [n.noisy for n in networks])
+                    for original, actual in zip(networks, restored):
+                        if original.noisy:
+                            np.testing.assert_allclose(actual.noise_freq.f, original.noise_freq.f)
+                            np.testing.assert_allclose(actual.noise, original.noise)
 
     def test_noise_input_units_are_independent_of_configured_unit(self):
         path = os.path.join(os.path.dirname(__file__), "ts", "ex_18.s2p")

@@ -11,6 +11,34 @@ from skrf import Network
 from skrf.io.touchstone import Touchstone, hfss_touchstone_2_media, read_zipped_touchstones
 
 
+@pytest.mark.parametrize("noise_frequencies", [[76], [76, 77]])
+def test_legacy_noise_at_last_network_frequency(noise_frequencies):
+    stream = io.StringIO(
+        "# GHz S RI R 50\n"
+        "76 0.1 0 0.7 0 0.02 0 0.1 0\n"
+        + "".join(f"{freq} 3.3 0.2 45 0.5\n" for freq in noise_frequencies)
+    )
+    stream.name = "sample.s2p"
+
+    ts = Touchstone(stream)
+
+    np.testing.assert_array_equal(ts.f, [76e9])
+    np.testing.assert_allclose(ts.s, [[[0.1, 0.02], [0.7, 0.1]]])
+    np.testing.assert_allclose(ts.noise, [[freq * 1e9, 3.3, 0.2, 45, 0.5] for freq in noise_frequencies])
+
+
+@pytest.mark.parametrize("second_row", ["76 1 0 2 0 3 0 4 0", "76 1 0 2 0\n3 0 4 0"])
+def test_duplicate_network_frequency_is_not_noise(second_row):
+    stream = io.StringIO("# GHz S RI R 50\n76 0 0 1 0 1 0 0 0\n" + second_row + "\n")
+    stream.name = "sample.s2p"
+
+    ts = Touchstone(stream)
+
+    assert ts.noise is None
+    np.testing.assert_array_equal(ts.f, [76e9, 76e9])
+    np.testing.assert_array_equal(ts.s[1], [[1, 3], [2, 4]])
+
+
 class TouchstoneTestCase(unittest.TestCase):
     """
     TouchstoneTestCase tests the IO of Touchstone files
@@ -265,6 +293,22 @@ class TouchstoneTestCase(unittest.TestCase):
 
         with pytest.warns(UserWarning, match="Expected 2 or 4 values"):
             Touchstone(stream)
+
+    def test_v1_normalized_parameters(self):
+        """Touchstone 1.x Z/Y/H/G data are normalized to R: Y = y / R, H11 = h11 * R, ..."""
+        # 2-port: series 25 ohm resistor followed by a shunt 100 ohm resistor
+        # Z = [[125, 100], [100, 100]] ohm
+        z = np.array([[125., 100.], [100., 100.]])
+        y = np.linalg.inv(z)
+        h = np.array([[25., 1.], [-1., 1 / 100]])
+        g = np.linalg.inv(h)
+        r = 50.
+        normalized = {"Z": z / r, "Y": y * r,
+                      "H": h * [[1 / r, 1], [1, r]], "G": g * [[r, 1], [1, 1 / r]]}
+        for param, data in normalized.items():
+            values = " ".join(f"{v:.15g} 0" for v in data.T.ravel())  # 2-port v1 order: 11 21 12 22
+            ntwk = Network.from_string(f"# GHz {param} RI R {r}\n1 {values}\n", name="x.s2p")
+            np.testing.assert_allclose(ntwk.z[0], z, err_msg=param)
 
     def test_read_zipped_touchstones(self):
         file = ZipFile(os.path.join(self.test_dir, "ntwk_zip.zip"))

@@ -335,6 +335,21 @@ html:not(.dark) .highlight {
   font-weight: 700;
 }
 
+/* API pages are titled with their module's name, as code linking to the module. In a page's heading
+   and in the API index those titles take the heading color, and the link color only on hover. */
+.yue h1 code.literal,
+.yue .toctree-wrapper a code.xref {
+  color: var(--sy-c-heading);
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+.yue h1 a:hover code.xref,
+.yue .toctree-wrapper a:hover code.xref {
+  color: var(--sk-link-hover);
+}
+
 /* Headings */
 .yue h1,
 .yue h2,
@@ -558,6 +573,27 @@ html:not(.dark) .yue img.sk-dark-only {
   display: none;
 }
 
+/* Related Apps cards share the available width and wrap on narrow screens. */
+.yue .sk-app-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+
+.yue .sk-app-card {
+  border: 1px solid var(--sy-c-divider);
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.yue .sk-app-card > :first-child {
+  margin-top: 0;
+}
+
+.yue .sk-app-card > :last-child {
+  margin-bottom: 0;
+}
+
 /* Users: each organization's logo beside its description. */
 .yue section.sk-users {
   display: flow-root;
@@ -593,4 +629,18 @@ html:not(.dark) .yue img.sk-dark-only {
 .sy-breadcrumbs .sk-download:hover {
   color: var(--sk-link-hover);
   text-decoration: underline;
+}
+
+/* "Join us on Matrix chat" line under the landing page intro */
+.sk-matrix-chat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  font-weight: bold;
+}
+.sk-matrix-chat svg {
+  width: 1.4em;
+  height: 1.4em;
+  flex: none;
 }

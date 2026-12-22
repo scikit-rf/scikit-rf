@@ -22,11 +22,11 @@ from ..networkSet import NetworkSet
 
 def ns_2_sdatcv(ns, fname, polar=False):
     """
-    Write a sdatcv from a skrf.NetworkSet.
+    Write a sdatcv from a skrf.networkSet.NetworkSet.
 
     Parameters
     ----------
-    ns : :class:`~skrf.networkset.NetworkSet`
+    ns : :class:`~skrf.networkSet.NetworkSet`
         `NetworkSet`
     fname : string
         filename to save

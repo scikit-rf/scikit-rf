@@ -1,5 +1,5 @@
 """
-mathFunctions (:mod:`skrf.mathFunctions`)
+:mod:`mathFunctions <skrf.mathFunctions>`
 =============================================
 
 
@@ -521,7 +521,7 @@ def db_per_100feet_2_db_per_100meter(db_per_100feet: NumberLike = 1):
     """
     Convert attenuation values given in dB/100ft to dB/100m.
 
-    db_per_100meter = db_per_100feet * rf.meter_2_feet()
+    db_per_100meter = db_per_100feet * rf.mathFunctions.meter_2_feet()
 
     Parameters
     ----------
@@ -580,7 +580,7 @@ def sqrt_known_sign(z_squared: NumberLike, z_approx: NumberLike):
     z = np.sqrt(z_squared)
     return np.where(
         np.sign(np.angle(z)) == np.sign(np.angle(z_approx)),
-        z, z.conj())
+        z, -z)
 
 
 def find_correct_sign(z1: NumberLike, z2: NumberLike, z_approx: NumberLike):
@@ -814,9 +814,10 @@ def complexify(f: Callable, name: str = None):
     Examples
     --------
     >>> def f(x): return x
-    >>> f_c = rf.complexify(f)
+    >>> f_c = rf.mathFunctions.complexify(f)
     >>> z = 0.2 -1j*0.3
     >>> f_c(z)
+    (0.2-0.3j)
 
     """
     def f_c(z, *args, **kw):
@@ -928,7 +929,7 @@ def set_rand_rng(rng: np.random.Generator) -> None:
 
     Examples
     ---------
-    >>> set_rand_rng(np.random.default_rng(seed=42))
+    >>> rf.mathFunctions.set_rand_rng(np.random.default_rng(seed=42))
     """
     global _global_rng
     _global_rng = rng
@@ -958,8 +959,8 @@ def rand_c(*size, rng=None) -> np.ndarray:
 
     Examples
     ---------
-    >>> x1 = rf.rand_c(2, 2)
-    >>> x2 = rf.rand_c(2, 2, np.random.default_rng(seed=42))
+    >>> x1 = rf.mathFunctions.rand_c(2, 2)
+    >>> x2 = rf.mathFunctions.rand_c(2, 2, rng=np.random.default_rng(seed=42))
     """
     if rng is None:
         rng = _global_rng

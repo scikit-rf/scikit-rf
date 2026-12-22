@@ -30,6 +30,7 @@ Guidance for AI coding agents and reviewers working on scikit-rf (`skrf`).
 - Tests live next to the code they test, in a `tests/` folder (for example `skrf/media/tests/`).
 - Test data files (`.s2p`, `.csv` and so on) go in that same `tests/` folder.
 - Shared fixtures live in `conftest.py`.
+- Docstring examples run as tests with scipy-doctest.
 - Virtual instrument tests (`skrf/vi`) are excluded by default.
 
 ## Docs

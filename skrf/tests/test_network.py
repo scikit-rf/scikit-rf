@@ -30,6 +30,7 @@ from skrf.network import (
     fix_z0_shape,
     g2s,
     h2s,
+    impedance_mismatch,
     innerconnect,
     n_twoports_2_nport,
     one_port_2_two_port,
@@ -415,8 +416,7 @@ class NetworkTestCase(unittest.TestCase):
             tps = 1. / spb[i] / data_rate
             num_points = spb[i] * num_taps[i]
             # Frequency terms should NOT contain Nyquist frequency if number of points is odd
-            inc_nyq = True if num_points % 2 == 0 else False
-            freq = np.linspace(0, 1. / 2 / tps, num_points // 2 + 1, endpoint=inc_nyq)
+            freq = np.fft.rfftfreq(num_points, d=tps)
 
             dut = self.ntwk1.copy()
             freq_valid = freq[np.logical_and(freq >= dut.f[0], freq <= dut.f[-1])]
@@ -426,11 +426,29 @@ class NetworkTestCase(unittest.TestCase):
             t, y = dut_dc.s21.impulse_response(n=num_points)
             self.assertEqual(len(t), num_points)
             self.assertEqual(len(y), num_points)
-            self.assertTrue(np.isclose(t[1] - t[0], tps))
+            np.testing.assert_allclose(np.diff(t), tps, rtol=1e-9, atol=0)
             t, y = dut_dc.s21.step_response(n=num_points)
             self.assertEqual(len(t), num_points)
             self.assertEqual(len(y), num_points)
-            self.assertTrue(np.isclose(t[1] - t[0], tps))
+            np.testing.assert_allclose(np.diff(t), tps, rtol=1e-9, atol=0)
+
+    def test_time_transform_zero_delay(self):
+        df = 1e9
+        for n in (8, 9, 64, 65):
+            expected_t = np.fft.fftshift(np.fft.fftfreq(n, df))
+            for bandpass in (False, True):
+                with self.subTest(n=n, bandpass=bandpass):
+                    npoints = n if bandpass else n // 2 + 1
+                    freq = rf.Frequency.from_f(np.arange(npoints) * df, unit='Hz')
+                    netw = rf.Network(frequency=freq, s=np.ones(npoints))
+
+                    t, y = netw.impulse_response(window=None, n=n, bandpass=bandpass)
+                    np.testing.assert_allclose(t, expected_t, rtol=1e-12, atol=0)
+                    self.assertEqual(t[np.argmax(np.abs(y))], 0)
+
+                    if not bandpass:
+                        t_step, _ = netw.step_response(window=None, n=n)
+                        np.testing.assert_array_equal(t_step, t)
 
     def test_impulse_response_dirac(self):
         """
@@ -672,6 +690,43 @@ class NetworkTestCase(unittest.TestCase):
         # Writing complex characteristic impedance should fail
         with pytest.raises(ValueError) as e_info:
             snp = ntwk.write_touchstone(return_string=True)
+
+    def test_write_touchstone_single_noise_frequency(self):
+        for frequencies in ([76], [75, 76]):
+            frequency = rf.Frequency.from_f(frequencies, unit="GHz")
+            s = np.tile([[[0.1, 0.02], [0.75, 0.1j]]], (len(frequency), 1, 1))
+            network = rf.Network(frequency=frequency, s=s, z0=50, name="sample")
+            network.set_noise_a(rf.Frequency.from_f([76], unit="GHz"), 3.3, 0.2 + 0.2j, 250)
+
+            stream = io.StringIO(network.write_touchstone(return_string=True))
+            stream.name = "sample.s2p"
+            restored = rf.Network(stream)
+
+            np.testing.assert_array_equal(restored.f, network.f)
+            np.testing.assert_allclose(restored.s, network.s)
+            np.testing.assert_array_equal(restored.f_noise.f, network.f_noise.f)
+            np.testing.assert_allclose(restored.noise, network.noise, rtol=1e-12, atol=0)
+
+    def test_write_touchstone_noise_frequency_unit(self):
+        network = self.ntwk_noise
+        network.f_noise.unit = "MHz"
+        for version in ("1.0", "2.0", "2.1"):
+            with self.subTest(version=version):
+                stream = io.StringIO(network.write_touchstone(return_string=True, version=version))
+                stream.name = "sample.s2p"
+                restored = rf.Network(stream)
+                np.testing.assert_array_equal(restored.f_noise.f, network.f_noise.f)
+
+    def test_write_touchstone_noise_reference_impedance(self):
+        network = self.ntwk_noise
+        for version in ("1.0", "2.0", "2.1"):
+            with self.subTest(version=version):
+                stream = io.StringIO(network.write_touchstone(return_string=True, r_ref=75, version=version))
+                stream.name = "sample.s2p"
+                restored = rf.Network(stream)
+
+                np.testing.assert_allclose(restored.z0, 75)
+                np.testing.assert_allclose(restored.noise, network.noise, rtol=1e-12, atol=0)
 
     def test_write_touchstone_noisy(self):
         ntwk = self.ntwk_noise
@@ -1791,6 +1846,38 @@ class NetworkTestCase(unittest.TestCase):
         rst.renormalize(50)
         self.assertEqual(rst, self.ntwk2)
 
+    def test_inv_complex_port_impedance(self):
+        rng = np.random.default_rng(1)
+        freq = rf.Frequency(1, 3, 3, unit='GHz')
+
+        def random_network(z0, s_def):
+            shape = (len(freq), len(z0), len(z0))
+            s = 0.3 * (rng.normal(size=shape) + 1j * rng.normal(size=shape))
+            return rf.Network(frequency=freq, s=s, z0=z0, s_def=s_def)
+
+        two_port = ((50, 75), (30 + 20j, 30 + 20j), (20 + 15j, 70 - 10j))
+        four_port = (20 + 15j, 45 - 5j, 70 - 10j, 90 + 30j)
+        for s_def in S_DEFINITIONS:
+            for z0 in two_port:
+                with self.subTest(s_def=s_def, z0=z0):
+                    a = random_network(z0, s_def)
+                    np.testing.assert_allclose(a.inv.a, np.linalg.inv(a.a))
+                    if not np.any(a.z0.imag):
+                        # unchanged for real port impedances
+                        np.testing.assert_array_equal(a.inv.s, rf.network.inv(a.s))
+                    # direct connection of two ports with the same impedance
+                    thru = impedance_mismatch(a.z0[:, 0], a.z0[:, 0], s_def)
+                    np.testing.assert_allclose((a ** a.inv).s, thru, atol=1e-9)
+
+            for z0, z0_dut in (*((z, (40 - 5j, 60 + 25j)) for z in two_port),
+                               (four_port, (40 - 5j, 60 + 25j, 55 + 1j, 45 - 9j))):
+                with self.subTest(s_def=s_def, z0=z0, deembed=True):
+                    a = random_network(z0, s_def)
+                    b = random_network(z0_dut, s_def)
+                    dut = a.inv ** (a ** b)
+                    dut.renormalize(b.z0)
+                    np.testing.assert_allclose(dut.s, b.s, atol=1e-9)
+
     @pytest.mark.skipif("matplotlib" not in sys.modules, reason="Requires matplotlib in sys.modules.")
     def test_plot_one_port_db(self):
         self.ntwk1.plot_s_db(0,0)
@@ -2631,6 +2718,20 @@ class NetworkTestCase(unittest.TestCase):
 
         return
 
+    def test_noise_getitem_index(self):
+        # the noise frequencies are independent of the s-parameter ones
+        ntwk = rf.Network(frequency=Frequency(1, 3, 5, 'GHz'), s=np.full((5, 2, 2), 0.1), z0=50)
+        ntwk.set_noise_a(Frequency(1, 3, 3, 'GHz'), nfmin_db=[1, 1.5, 2], gamma_opt=0.1, rn=10)
+
+        for key in (slice(3, 5), slice(0, 2), slice(None, None, 2)):
+            sub = ntwk[key]
+            self.assertTrue(sub.noisy)
+            np.testing.assert_allclose(sub.nfmin_db, ntwk.nfmin_db[key])
+            np.testing.assert_allclose(sub.rn, ntwk.rn[key])
+
+        # same result as slicing with a string
+        np.testing.assert_allclose(ntwk[3:5].nfmin_db, ntwk['2.5-3GHz'].nfmin_db)
+
     def test_noise_dc_extrapolation(self):
         ntwk = self.ntwk_noise
         ntwk = ntwk["0-1.5GHz"] # using only the first samples, as ntwk_noise has duplicate x value
@@ -2698,6 +2799,55 @@ class NetworkTestCase(unittest.TestCase):
             self.assertTrue(abs(nfmin_set - nfmin_rb) < 1.e-2, 'nf not retrieved by noise deembed')
             self.assertTrue(abs(gamma_opt_rb.s[0,0,0] - gamma_opt_set) < 1.e-1, 'nf not retrieved by noise deembed')
 
+    def test_connect_deembed_noise(self):
+        freq = rf.Frequency(1, 3, 3, unit='GHz')
+        rng = np.random.default_rng(3)
+
+        def noisy_network(z0):
+            shape = (len(freq), 2, 2)
+            s = 0.3 * (rng.normal(size=shape) + 1j * rng.normal(size=shape))
+            ntwk = rf.Network(frequency=freq, s=s, z0=z0)
+            ntwk.set_noise_a(freq, nfmin_db=np.array([0.5, 0.7, 0.9]),
+                             gamma_opt=np.array([0.2, 0.1 + 0.1j, 0.3]), rn=np.array([5., 6., 7.]))
+            return ntwk
+
+        def inverse(ntwk):
+            # invert with pseudo waves, which cascade for complex port impedances
+            out = ntwk.copy()
+            out.renormalize(out.z0, 'pseudo')
+            out = out.inv
+            out.renormalize(out.z0, 'power')
+            return out
+
+        def deembedded_noise(fixture, measured):
+            # ABCD noise correlation matrix: C_dut = A^-1 (C_measured - C_fixture) A^-H
+            a_inv = np.linalg.inv(fixture.a)
+            return a_inv @ (measured.noise - fixture.noise) @ np.conj(a_inv.transpose(0, 2, 1))
+
+        for z0 in ((30 + 20j, 60 - 10j), (50, 50)):
+            fixture, dut = noisy_network(z0), noisy_network(z0)
+            measured = fixture ** dut
+            expected = deembedded_noise(fixture, measured)
+            with self.subTest(z0=z0):
+                result = inverse(fixture) ** measured
+                np.testing.assert_allclose(result.noise, expected, rtol=1e-9)
+            with self.subTest(z0=z0, frequency_subset=True):
+                with self.assertWarns(UserWarning):
+                    result = inverse(fixture) ** measured[0:2]
+                np.testing.assert_allclose(result.noise[:2], expected[:2], rtol=1e-9)
+
+    def test_interpolate_at_single_noise_frequency(self):
+        frequency = rf.Frequency.from_f([75, 76], unit="GHz")
+        s = np.tile([[[0.1, 0.02], [0.75, 0.1j]]], (2, 1, 1))
+        network = rf.Network(frequency=frequency, s=s, z0=50)
+        network.set_noise_a(rf.Frequency.from_f([76000], unit="MHz"), 3.3, 0.2 + 0.2j, 250)
+
+        result = network.interpolate(rf.Frequency.from_f([76], unit="GHz"))
+
+        np.testing.assert_array_equal(result.noise, network.noise)
+        np.testing.assert_allclose(result.nfmin_db, [3.3])
+        self.assertFalse(np.shares_memory(result.noise, network.noise))
+
     def test_noise_interpolation(self):
 
         # Get a handle for the test network. Note that the s-parameter frequency range is beyond that of the NF data
@@ -2751,6 +2901,35 @@ class NetworkTestCase(unittest.TestCase):
 
             self.assertTrue(np.allclose(ntwk4.s, ntwk4t.s))
             self.assertTrue(np.allclose(ntwk4.z0, ntwk4t.z0))
+
+    def test_se2gmm2se_pair_z0(self):
+        # Regression test for #1513: the default gmm2se z0 keeps the ports of a pair adjacent
+        freq = rf.Frequency(1, 2, 2, unit='GHz')
+        z0 = np.array([42., 42., 63., 63.])
+
+        # a matched network with unequal pairs must stay matched
+        n = rf.Network(frequency=freq, s=np.zeros((2, 4, 4), dtype=complex), z0=z0)
+        n.se2gmm(p=2)
+        self.assertTrue(np.allclose(n.z0, [[84, 126, 21, 31.5]] * 2))
+        n.gmm2se(p=2)
+        self.assertTrue(np.allclose(n.z0, [[42, 42, 63, 63]] * 2))
+        self.assertTrue(np.allclose(np.diagonal(n.s, axis1=1, axis2=2), 0, atol=1e-12))
+
+        # a port which stays single ended keeps its z0
+        z0_5 = np.array([42., 42., 63., 63., 50.])
+        n = rf.Network(frequency=freq, s=np.zeros((2, 5, 5), dtype=complex), z0=z0_5)
+        n.se2gmm(p=2)
+        n.gmm2se(p=2)
+        self.assertTrue(np.allclose(n.z0, [z0_5] * 2))
+        self.assertTrue(np.allclose(np.diagonal(n.s, axis1=1, axis2=2), 0, atol=1e-12))
+
+        # a random network with unequal pairs is restored
+        s = self.rng.uniform(-1, 1, (2, 4, 4)) + 1j * self.rng.uniform(-1, 1, (2, 4, 4))
+        n = rf.Network(frequency=freq, s=s, z0=z0)
+        n.se2gmm(p=2)
+        n.gmm2se(p=2)
+        self.assertTrue(np.allclose(n.z0, [z0] * 2))
+        self.assertTrue(np.allclose(n.s, s))
 
     def test_se2gmm2se_port_names(self):
         """The mixed mode ports are named after the pair they are made of.
@@ -3348,6 +3527,90 @@ class NetworkTestCase(unittest.TestCase):
 
                 # Ensure that the resulting networks are equal
                 self.assertEqual(n1, n2)
+
+    def test_cascade_2port_s(self):
+        """Test the two-port fast path cascade_2port_s."""
+        from skrf.network import cascade_2port_s, connect_s
+
+        # 3D arrays (multiple frequencies)
+        s1 = (self.rng.random((10, 2, 2)) + 1j * self.rng.random((10, 2, 2))) * 0.1
+        s2 = (self.rng.random((10, 2, 2)) + 1j * self.rng.random((10, 2, 2))) * 0.1
+
+        res_fast = cascade_2port_s(s1, s2)
+        res_conn = connect_s(s1, 1, s2, 0)
+        np.testing.assert_allclose(res_fast, res_conn)
+
+        # 2D arrays (single frequency point)
+        s1_2d = s1[0]
+        s2_2d = s2[0]
+        res_fast_2d = cascade_2port_s(s1_2d, s2_2d)
+        np.testing.assert_allclose(res_fast_2d, res_conn[0])
+
+    def test_cascade_list_2port(self):
+        """Test cascade_list fast path for 2-port networks."""
+        freq = rf.Frequency(1, 10, 21, unit='GHz')
+        nets = [
+            rf.Network(
+                frequency=freq,
+                s=(self.rng.random((21, 2, 2)) + 1j * self.rng.random((21, 2, 2))) * 0.1,
+                z0=50,
+                name=f"net{i}",
+            )
+            for i in range(5)
+        ]
+
+        # Test against sequential ** cascading
+        res_seq = nets[0] ** nets[1] ** nets[2] ** nets[3] ** nets[4]
+        res_list = rf.network.cascade_list(nets)
+
+        self.assertEqual(res_list, res_seq)
+        np.testing.assert_allclose(res_list.s, res_seq.s)
+        np.testing.assert_allclose(res_list.z0, res_seq.z0)
+
+        # Test port names preservation
+        nets[0].port_names = ['input', 'mid0']
+        nets[-1].port_names = ['mid3', 'output']
+        res_named = rf.network.cascade_list(nets)
+        self.assertEqual(res_named.port_names, ['input', 'output'])
+
+        # Test non-trivial matching z0 across cascade
+        z_stages = [50, 75, 100, 75, 50, 25]
+        z_nets = [
+            rf.Network(
+                frequency=freq,
+                s=(self.rng.random((21, 2, 2)) + 1j * self.rng.random((21, 2, 2))) * 0.1,
+                z0=[z_stages[i], z_stages[i + 1]],
+            )
+            for i in range(5)
+        ]
+        res_z_seq = z_nets[0] ** z_nets[1] ** z_nets[2] ** z_nets[3] ** z_nets[4]
+        res_z_list = rf.network.cascade_list(z_nets)
+        np.testing.assert_allclose(res_z_list.s, res_z_seq.s)
+        np.testing.assert_allclose(res_z_list.z0, res_z_seq.z0)
+        self.assertEqual(res_z_list.z0[0, 0], 50)
+        self.assertEqual(res_z_list.z0[0, 1], 25)
+
+        # Test fallback when internal z0 does not match
+        z_mismatch = [
+            rf.Network(frequency=freq, s=self.rng.random((21, 2, 2)) * 0.1, z0=50),
+            rf.Network(frequency=freq, s=self.rng.random((21, 2, 2)) * 0.1, z0=75),
+        ]
+        res_mismatch_seq = z_mismatch[0] ** z_mismatch[1]
+        res_mismatch_list = rf.network.cascade_list(z_mismatch)
+        np.testing.assert_allclose(res_mismatch_list.s, res_mismatch_seq.s)
+
+        # Test singular case fallback
+        sing_A = np.array([[[0, 1], [1, 1]]], dtype=complex)
+        sing_B = np.array([[[1, 1], [1, 0]]], dtype=complex)
+        sing_netA = rf.Network(frequency=rf.Frequency(1, 1, 1, 'GHz'), s=sing_A, z0=50)
+        sing_netB = rf.Network(frequency=rf.Frequency(1, 1, 1, 'GHz'), s=sing_B, z0=50)
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            sing_res = rf.network.cascade_list([sing_netA, sing_netB])
+            self.assertTrue(any(item.category is RuntimeWarning for item in w))
+            sing_seq = sing_netA ** sing_netB
+            np.testing.assert_allclose(sing_res.s, sing_seq.s)
+
 
 
 suite = unittest.TestLoader().loadTestsFromTestCase(NetworkTestCase)

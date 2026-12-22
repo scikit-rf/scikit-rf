@@ -201,6 +201,19 @@ class FrequencyTestCase(unittest.TestCase):
         with self.assertRaises(AttributeError):
             a.stop = 10
 
+    def test_round_to(self):
+        freq = rf.Frequency.from_f([0.1, 1.2, 3.5], unit='Hz')
+        freq.round_to('Hz')
+        np.testing.assert_allclose(freq.f, [0, 1, 4])
+
+        freq = rf.Frequency.from_f([1.4e6, 2.6e6], unit='Hz')
+        freq.round_to('MHz')
+        np.testing.assert_allclose(freq.f, [1e6, 3e6])
+
+        freq = rf.Frequency.from_f([12, 18], unit='Hz')
+        freq.round_to(5)
+        np.testing.assert_allclose(freq.f, [10, 20])
+
     def test_frequency_math(self):
         from operator import add, floordiv, mod, mul, sub, truediv
 
@@ -231,6 +244,21 @@ class FrequencyTestCase(unittest.TestCase):
             j = np.linspace(10, 100, g.f.size * 2)
             with self.assertRaises(ValueError) as context:
                 np.array_equal(op(i, j).f, op(i.f, j))
+
+    def test_t_padded_lowpass_even_length(self):
+        freq = rf.Frequency.from_f(np.arange(5) * 1e9, unit="Hz")
+        t = freq._t_padded(n=8, bandpass=False)
+        expected = np.array([-500, -375, -250, -125, 0, 125, 250, 375]) * 1e-12
+        np.testing.assert_allclose(t, expected, rtol=1e-12, atol=0)
+        self.assertEqual(t[4], 0.0)
+
+        network = rf.Network(frequency=freq, s=np.ones(5))
+        t_imp, h = network.impulse_response(window=None, n=8)
+        np.testing.assert_allclose(t_imp, expected, rtol=1e-12, atol=0)
+        self.assertEqual(t_imp[np.argmax(h)], 0.0)
+
+        t_step, _ = network.step_response(window=None, n=8)
+        np.testing.assert_array_equal(t_step, t_imp)
 
 suite = unittest.TestLoader().loadTestsFromTestCase(FrequencyTestCase)
 unittest.TextTestRunner(verbosity=2).run(suite)

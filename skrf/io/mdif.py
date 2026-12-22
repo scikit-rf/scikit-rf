@@ -15,6 +15,7 @@ Mdif class and utilities
 """
 from __future__ import annotations
 
+import io
 from itertools import product
 from pathlib import Path
 from typing import TextIO
@@ -49,12 +50,12 @@ class Mdif:
     --------
     From filename
 
-    >>> m = rf.Mdif('network.mdf')
+    >>> m = rf.io.Mdif('network.mdf')
 
     From file-object
 
-    >>> file = open('network.mdf')
-    >>> m = rf.Mdif(file)
+    >>> with open('network.mdf', encoding='utf-8') as file:
+    ...     m = rf.io.Mdif(file)
 
     List of named parameters defined in the MDIF file
 
@@ -66,7 +67,7 @@ class Mdif:
 
     Using the data as a `NetworkSet` allows you to select a set of Networks
     from their named parameter values or interpolating between Networks.
-    See `skrf.networkset.NetworkSet`.
+    See `skrf.networkSet.NetworkSet`.
 
     """
 
@@ -77,9 +78,23 @@ class Mdif:
         Parameters
         ----------
         file : str, Path, or file-object
-            mdif file to load
+            mdif file to load. A file given by its name is read as UTF-8,
+            or as ISO-8859-1 if it is not valid UTF-8. For other encodings,
+            pass a file-object.
         """
-        with get_fid(file) as fid:
+        if isinstance(file, str | Path):
+            # same encodings as Touchstone, independent of the locale
+            try:
+                file_contents = Path(file).read_text(encoding="utf-8-sig")
+            except UnicodeDecodeError:
+                file_contents = Path(file).read_text(encoding="ISO-8859-1")
+
+            fid = io.StringIO(file_contents)
+            fid.name = file
+        else:
+            fid = get_fid(file)
+
+        with fid:
             self.filename = fid.name
             self._comments = self._parse_comments(fid)
             self._params = []
@@ -224,6 +239,11 @@ class Mdif:
             elif line.strip().lower().startswith('%'):
                 kinds.append(line[1:].split())
 
+            # The kinds of networks with more than two ports can go on over several
+            # lines, with the % on the first of them only (as written by `Mdif.write`)
+            elif kinds and not data_lines and line.strip()[:1].isalpha():
+                kinds.append(line.split())
+
             # Data are described as
             #
             # v_kind1 v_kind2 ...
@@ -262,7 +282,8 @@ class Mdif:
                     s[:,m,n] = values[:, kinds.index(f's[{m+1},{n+1}]') - 1]
 
         # Nport as in AWR MDIF file-format description
-        elif (parameter == 's') and all(k in kinds for k in ['n11x', 'n11y']):
+        # (the port numbers are separated by a _ when there are more than 9 ports)
+        elif (parameter == 's') and any(k in kinds for k in ['n11x', 'n1_1x']):
             rank = round(np.sqrt(sum('n' in s for s in kinds)/2))
             s = values[:,:rank**2].reshape(len(f), rank, rank)
             # if rank is 2 and S21 before S12, swap S21 and S12
@@ -432,7 +453,7 @@ class Mdif:
         ns : :class:`~skrf.networkSet.NetworkSet`
             NetworkSet to get the data from.
         filename : string
-            Output MDIF file name.
+            Output MDIF file name. The file is written in UTF-8.
         values : dictionary or None. Default is None.
             The keys of the dictionary are MDIF variables and its values are
             a list of the parameter values.
@@ -484,14 +505,13 @@ class Mdif:
         dict_types = dict({"int": "0", "double": "1", "string": "2"})
 
         # open output_file
-        with open(filename, "w") as mdif:
+        with open(filename, "w", encoding="utf-8") as mdif:
 
             # write comments
             for c in comments:
                 mdif.write(f"! {c}\n")
 
             nports = ns[0].nports
-            is_noisy = ns[0].noisy
 
             optionstring = Mdif.__create_optionstring(nports)
 
@@ -518,7 +538,7 @@ class Mdif:
                 data = ntwk.write_touchstone(return_string=True, write_noise=False, **kwargs)
                 mdif.write(data)
 
-                if is_noisy:
+                if ntwk.noisy:
                     # this "END" terminates "ACDATA" (s-parameters) and begins noise ("NDATA")
                     mdif.write("END\n\nBEGIN NDATA\n")
                     mdif.write("%F nfmin n11x n11y rn\n")

@@ -2,7 +2,7 @@
 .. currentmodule:: skrf.frequency
 
 ========================================
-frequency (:mod:`skrf.frequency`)
+:mod:`frequency <skrf.frequency>`
 ========================================
 
 Provides a frequency object and related functions.
@@ -144,8 +144,8 @@ class Frequency:
 
         Examples
         --------
-        >>> wr1p5band = Frequency(start=500, stop=750, npoints=401, unit='ghz')
-        >>> logband = Frequency(1, 1e9, 301, sweep_type='log')
+        >>> wr1p5band = rf.Frequency(start=500, stop=750, npoints=401, unit='ghz')
+        >>> logband = rf.Frequency(1, 1e9, 301, unit='Hz', sweep_type='log')
 
         """
         input_unit = unit if unit is not None else (_constants.FREQ_UNIT_DEFAULT or "Hz")
@@ -199,8 +199,8 @@ class Frequency:
         Examples
         --------
         >>> b = rf.Frequency(50, 100, 101, 'ghz')
-        >>> a = b['80-90ghz']
-        >>> a.plot_s_db()
+        >>> b['80-90ghz']
+        80.0-90.0 GHz, 21 pts
         """
 
         output = self.copy()
@@ -277,6 +277,7 @@ class Frequency:
         --------
         >>> f = np.linspace(75,100,101)
         >>> rf.Frequency.from_f(f, unit='GHz')
+        75.0-100.0 GHz, 101 pts
         """
         if np.isscalar(f):
             f = [f]
@@ -298,7 +299,7 @@ class Frequency:
         elif len(self.f) == len(other.f) == 0:
             return True
         else:
-            return (max(abs(self.f-other.f)) < ZERO)
+            return bool(np.max(np.abs(self.f - other.f)) < ZERO)
 
     def __ne__(self,other: object) -> bool:
         return (not self.__eq__(other))
@@ -633,17 +634,8 @@ class Frequency:
             n = self.npoints + pad
             n = n if bandpass else n * 2 - 1
 
-        if bandpass:
-            dt = 1 / (n * self.step)
-            t_stop = (n - 1) // 2 * dt
-            t_start = -t_stop - dt if n % 2 == 0 else (-n // 2 + 1) * dt
-
-            t = np.linspace(t_start, t_stop, num=n, endpoint=True)
-        else:
-            dt = 1 / (n * self.step)
-            t = np.linspace(-dt * (n // 2), dt * (n // 2), num=n, endpoint=True)
-
-        return t
+        dt = 1 / (n * self.step)
+        return (np.arange(n) - n // 2) * dt
 
     @property
     def t(self) -> np.ndarray:
@@ -681,12 +673,14 @@ class Frequency:
         --------
         >>> f = skrf.Frequency.from_f([.1,1.2,3.5],unit='Hz')
         >>> f.round_to('Hz')
+        >>> f.f
+        array([0., 1., 4.])
 
         """
         if isinstance(val, str):
             val = self.multiplier_dict[val.lower()]
 
-        self.f = np.round(self.f/val)*val
+        self._f = np.round(self.f/val)*val
 
     def overlap(self,f2: Frequency) -> Frequency:
         """

@@ -2,7 +2,7 @@
 
 .. currentmodule:: skrf.util
 ========================================
-util (:mod:`skrf.util`)
+:mod:`util <skrf.util>`
 ========================================
 
 Holds utilities that are general conveniences.
@@ -193,9 +193,10 @@ def slice_domain(x: np.ndarray, domain: tuple):
 
     Examples
     --------
-    >>> x = linspace(0,10,101)
-    >>> idx = slice_domain(x, (2,6))
+    >>> x = np.linspace(0,10,11)
+    >>> idx = rf.util.slice_domain(x, (2,6))
     >>> x[idx]
+    array([2., 3., 4., 5., 6.])
 
     """
     start = find_nearest_index(x, domain[0])
@@ -340,10 +341,10 @@ def dict_2_recarray(d: dict, delim: str, dtype: list[tuple]) -> np.ndarray:
     you can sort based on the values or each field, after defining their
     type with `dtype`. The `values` field accesses the objects.
 
-    >>> d = rf.read_all_networks('/tmp/')
+    >>> d = rf.io.general.read_all_networks('/tmp/')
     >>> delim = ','
     >>> dtype = [('name', object), ('voltage', float), ('current', float)]
-    >>> ra = dict_2_recarray(d=rf.ran(dir), delim=delim, dtype =dtype)
+    >>> ra = dict_2_recarray(d=rf.io.general.ran(dir), delim=delim, dtype =dtype)
 
     then you can sift like you do with numpy arrays
 
@@ -377,7 +378,7 @@ def findReplace(directory: str, find: str, replace: str, file_pattern: str):
 
     Examples
     --------
-    >>> rf.findReplace('some_dir', 'find this', 'replace with this', '*.txt')
+    >>> rf.util.findReplace('some_dir', 'find this', 'replace with this', '*.txt')
 
     References
     ----------
@@ -504,7 +505,7 @@ class HomoDict(collections.abc.MutableMapping):
 
     Initialized from a dictionary containing values of all the same type
 
-    >>> h = HomoDict({'a':Foo(...),'b': Foo(...), 'c':Foo(..)})
+    >>> h = HomoDict({'a':Foo(...),'b': Foo(...), 'c':Foo(...)})
 
     The individual values of `h` can be access in identical fashion to
     Dictionaries.
@@ -610,7 +611,7 @@ class HomoDict(collections.abc.MutableMapping):
 
         >>> h = HomoDict(...)
         >>> for k in kwargs:
-        >>>     h = h[k ==kwargs[k]]
+        ...     h = h[k ==kwargs[k]]
         >>> return h
 
         prefixing the kwarg value with a '!' causes a not equal test (!=)
@@ -650,10 +651,14 @@ def has_duplicate_value(value: Any, values: Iterable, index: int) -> bool | int:
 
     Examples
     --------
-    >>> rf.has_duplicate_value(0, [1, 2, 0, 3, 0], -1)  # -> 2
-    >>> rf.has_duplicate_value(0, [1, 2, 0, 3, 0], 2)  # -> 4
-    >>> rf.has_duplicate_value(3, [1, 2, 0, 3, 0], 0)  # -> 3
-    >>> rf.has_duplicate_value(3, [1, 2, 0, 3, 0], 3)  # -> False
+    >>> rf.util.has_duplicate_value(0, [1, 2, 0, 3, 0], -1)
+    2
+    >>> rf.util.has_duplicate_value(0, [1, 2, 0, 3, 0], 2)
+    4
+    >>> rf.util.has_duplicate_value(3, [1, 2, 0, 3, 0], 0)
+    3
+    >>> rf.util.has_duplicate_value(3, [1, 2, 0, 3, 0], 3)
+    False
     """
     warnings.warn("has_duplicate_value is deprecated and will be removed in a future version.",
                   FutureWarning, stacklevel=2)
@@ -730,9 +735,9 @@ def smooth(x: np.ndarray, window_len: int = 11, window: str = 'flat') -> np.ndar
 
     Examples
     --------
-    >>> t = linspace(-2, 2, 0.1)
-    >>> x = sin(t) + randn(len(t))*0.1
-    >>> y = smooth(x)
+    >>> t = np.arange(-2, 2, 0.1)
+    >>> x = np.sin(t) + np.random.randn(len(t))*0.1
+    >>> y = rf.util.smooth(x)
 
     See Also
     --------
@@ -781,10 +786,10 @@ class ProgressBar:
     Examples
     --------
     >>> from time import sleep
-    >>> pb = rf.ProgressBar(10)
+    >>> pb = rf.util.ProgressBar(10)
     >>> for idx in range(10):
-    >>>     sleep(1)
-    >>>     pb.animate(idx)
+    ...     sleep(1)
+    ...     pb.animate(idx)
 
     """
     def __init__(self, iterations: int, label: str = "iterations"):

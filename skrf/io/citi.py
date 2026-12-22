@@ -51,12 +51,12 @@ class Citi:
     --------
     From filename
 
-    >>> m = rf.Citi('network.cti')
+    >>> m = rf.io.Citi('network.cti')
 
     From file-object
 
-    >>> file = open('network.cti')
-    >>> m = rf.Citi(file)
+    >>> with open('network.cti') as file:
+    ...     m = rf.io.Citi(file)
     """
     def __init__(self, file: str | Path | typing.TextIO):
         """
@@ -313,7 +313,7 @@ class Citi:
 
         Returns
         -------
-        ns : `skrf.networkset.NetworkSet`
+        ns : `skrf.networkSet.NetworkSet`
 
         """
         return NetworkSet(self.networks)

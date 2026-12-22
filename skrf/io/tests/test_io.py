@@ -3,6 +3,7 @@ import tempfile
 import unittest
 
 import numpy as np
+import pytest
 
 import skrf as rf
 from skrf.io import Touchstone
@@ -155,6 +156,41 @@ class IOTestCase(unittest.TestCase):
         self.assertEqual(actual.port_names, given.port_names)
         self.assertEqual(actual.variables, given.variables)
 
+    def test_json_roundtrip_network_built_in_code(self):
+        given = rf.media.DefinedGammaZ0(self.freq).line(30, 'deg', name='line')
+        actual = rf.io.general.from_json_string(rf.io.general.to_json_string(given))
+        self.assertEqual(actual, given)
+        self.assertEqual(actual.name, given.name)
+
+    def test_json_roundtrip_s_def(self):
+        given = rf.Network(frequency=self.freq, s=np.full((len(self.freq), 2, 2), 0.2 + 0.1j),
+                           z0=[20 + 10j, 50], s_def='pseudo')
+        actual = rf.io.general.from_json_string(rf.io.general.to_json_string(given))
+        self.assertEqual(actual.s_def, 'pseudo')
+        np.testing.assert_allclose(actual.z, given.z)
+
+    def test_json_roundtrip_noise(self):
+        given = rf.Network(frequency=rf.Frequency(1, 4, 4, unit='GHz'), s=np.zeros((4, 2, 2)),
+                           noise_interp_kind='nearest', noise_fill_value=1+2j)
+        given.set_noise_a(rf.Frequency(1500, 3500, 2, unit='MHz'), nfmin_db=[1, 2], gamma_opt=0.2j, rn=5)
+
+        actual = rf.io.general.from_json_string(rf.io.general.to_json_string(given))
+
+        self.assertTrue(actual.noisy)
+        self.assertEqual(actual.noise_freq, given.noise_freq)
+        self.assertEqual(actual.noise_freq.unit, given.noise_freq.unit)
+        np.testing.assert_array_equal(actual.noise, given.noise)
+        np.testing.assert_array_equal(actual.n, given.n)
+
+    def test_json_roundtrip_real_noise(self):
+        given = rf.Network(frequency=self.freq, s=np.zeros((len(self.freq), 2, 2)))
+        given.noise_freq = rf.Frequency.from_f([90], unit='GHz')
+        given.noise = np.eye(2)[None, :, :]
+
+        actual = rf.io.general.from_json_string(rf.io.general.to_json_string(given))
+
+        np.testing.assert_array_equal(actual.noise, given.noise)
+
     def test_touchstone_get_comment_variables(self):
         """
         Tests if comments are parsed correctly with get_comment_variables() method.
@@ -199,3 +235,32 @@ class IOTestCase(unittest.TestCase):
                 assert "s_db 11" in df.columns
             else:
                 assert "s_db 1_1" in df.columns
+
+
+@pytest.mark.parametrize("file_type, extension", [("csv", "csv"), ("html", "html"), ("excel", "xlsx")])
+def test_network_2_spreadsheet_file_types(tmp_path, monkeypatch, file_type, extension):
+    """Each documented file type can be written, by default to a file named after the network."""
+    if file_type == "excel":
+        pytest.importorskip("openpyxl")
+    ntwk = rf.Network(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ntwk1.s2p"))
+    monkeypatch.chdir(tmp_path)
+
+    ntwk.write_spreadsheet(file_type=file_type)
+
+    assert [p.name for p in tmp_path.iterdir()] == [f"ntwk1.{extension}"]
+
+
+def test_network_2_spreadsheet_frequency_label(tmp_path):
+    """The frequency column is labelled with its unit."""
+    ntwk = rf.Network(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ntwk1.s2p"))
+
+    ntwk.write_spreadsheet(file_name=tmp_path / "ntwk1.csv", file_type="csv", form="ri")
+    header = (tmp_path / "ntwk1.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
+    data = np.loadtxt(tmp_path / "ntwk1.csv", delimiter=",", skiprows=1)
+    assert header[0] == "Freq(GHz)"
+    np.testing.assert_allclose(data[:, 0], ntwk.frequency.f_scaled)
+    np.testing.assert_allclose(data[:, header.index("S21 Real")], ntwk.s_re[:, 1, 0])
+    np.testing.assert_allclose(data[:, header.index("S21 Imag")], ntwk.s_im[:, 1, 0])
+
+    ntwk.write_spreadsheet(file_name=tmp_path / "ntwk1.html", file_type="html")
+    assert "Freq(GHz)" in (tmp_path / "ntwk1.html").read_text(encoding="utf-8")

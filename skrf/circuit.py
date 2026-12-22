@@ -1,5 +1,5 @@
 """
-circuit (:mod:`skrf.circuit`)
+:mod:`circuit <skrf.circuit>`
 ========================================
 
 The Circuit class represents a circuit of arbitrary topology,
@@ -432,11 +432,17 @@ class Circuit:
         >>> import numpy as np
         >>>
         >>> # Create a series of networks and build a circuit
+        >>> media = rf.media.DefinedGammaZ0(rf.Frequency(1, 10, 101, 'GHz'), z0=50)
+        >>> port1 = rf.circuit.Circuit.Port(media.frequency, name='port1')
+        >>> port2 = rf.circuit.Circuit.Port(media.frequency, name='port2')
+        >>> ntwk1 = media.line(10, 'mm', name='line1')
+        >>> ntwk2 = media.capacitor(1e-12, name='capacitor')
+        >>> ntwk3 = media.line(20, 'mm', name='line2')
         >>> connections = [
-        ...     ...
-        ...     [(ntwk1, 0), (ntwk2, 0)],
+        ...     [(port1, 0), (ntwk1, 0)],
+        ...     [(ntwk1, 1), (ntwk2, 0)],
         ...     [(ntwk2, 1), (ntwk3, 0)],
-        ...     ...
+        ...     [(ntwk3, 1), (port2, 0)],
         ... ]
         >>> circuit = rf.circuit.Circuit(connections, dynamic_networks=[ntwk2])
         >>>
@@ -445,10 +451,10 @@ class Circuit:
         >>>
         >>> # Update the circuit in traditional way (ntwk2 has been updated)
         >>> connections_updated = [
-        ...     ...
-        ...     [(ntwk1, 0), (ntwk2, 0)],
+        ...     [(port1, 0), (ntwk1, 0)],
+        ...     [(ntwk1, 1), (ntwk2, 0)],
         ...     [(ntwk2, 1), (ntwk3, 0)],
-        ...     ...
+        ...     [(ntwk3, 1), (port2, 0)],
         ... ]
         >>>
         >>> circuit_updated_a = rf.circuit.Circuit(connections_updated)
@@ -456,7 +462,7 @@ class Circuit:
         >>> # Update the circuit by dynamic networks
         >>> circuit_updated_b = circuit.update_networks(networks=[ntwk2])
         >>>
-        >>> np.allclose(circuit_updated_b.s_external, circuit_updated_b.s_external)
+        >>> np.allclose(circuit_updated_a.s_external, circuit_updated_b.s_external)
         True
         """
         # Get current connection_dict
@@ -2070,6 +2076,16 @@ def reduce_circuit(connections: list[list[tuple[Network, int]]],
     --------
     >>> import skrf as rf
     >>> import numpy as np
+    >>> media = rf.media.DefinedGammaZ0(rf.Frequency(1, 10, 101, 'GHz'), z0=50)
+    >>> port1 = rf.circuit.Circuit.Port(media.frequency, name='port1')
+    >>> port2 = rf.circuit.Circuit.Port(media.frequency, name='port2')
+    >>> line1 = media.line(10, 'mm', name='line1')
+    >>> line2 = media.line(20, 'mm', name='line2')
+    >>> connections = [
+    ...     [(port1, 0), (line1, 0)],
+    ...     [(line1, 1), (line2, 0)],
+    ...     [(line2, 1), (port2, 0)],
+    ... ]
     >>> circuit = rf.circuit.Circuit(connections)
     >>> reduced_cnxs = rf.circuit.reduce_circuit(connections)
     >>> reduced_circuit = rf.circuit.Circuit(reduced_cnxs)

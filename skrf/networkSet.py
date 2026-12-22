@@ -2,7 +2,7 @@
 .. module:: skrf.networkSet
 
 ========================================
-networkSet (:mod:`skrf.networkSet`)
+:mod:`networkSet <skrf.networkSet>`
 ========================================
 
 Provides a class representing an un-ordered set of n-port microwave networks.
@@ -88,12 +88,13 @@ class NetworkSet:
     individual properties and methods is not available. However, the
     properties do follow the convention::
 
-            >>> my_network_set.function_name_network_property_name
+            my_network_set.function_name_network_property_name
 
     For example, the complex average (mean)
     :class:`~skrf.network.Network` for a
     :class:`NetworkSet` is::
 
+            >>> my_network_set = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
             >>> my_network_set.mean_s
 
     This accesses the property 's', for each element in the
@@ -242,7 +243,7 @@ class NetworkSet:
         Examples
         --------
         >>> import skrf as rf
-        >>> my_set = rf.networkSet.NetworkSet.from_zip('myzip.zip')
+        >>> my_set = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
 
         """
         z = zipfile.ZipFile(zip_file_name)
@@ -279,7 +280,7 @@ class NetworkSet:
 
         This just calls ::
 
-            rf.networkSet.NetworkSet(rf.read_all_networks(dir), *args, **kwargs)
+            rf.networkSet.NetworkSet(rf.io.general.read_all_networks(dir), *args, **kwargs)
 
         Parameters
         ----------
@@ -291,7 +292,7 @@ class NetworkSet:
 
         Examples
         --------
-        >>> my_set = rf.networkSet.NetworkSet.from_dir('./data/')
+        >>> my_set = rf.networkSet.NetworkSet.from_dir('.')
 
         """
         from .io.general import read_all_networks
@@ -477,7 +478,8 @@ class NetworkSet:
 
         example
         -------
-        >>> my_ntwk_set.add_a_func_on_property(mean, 's')
+        >>> ns = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
+        >>> mean_ntwk = ns.mean_s
 
 
         """
@@ -498,7 +500,8 @@ class NetworkSet:
 
         Parameter
         ---------
-        >>> my_ntwk_set.__add_a_plot_uncertainty('s')
+        >>> ns = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
+        >>> ns.plot_uncertainty_bounds_s_mag()
 
 
         """
@@ -522,7 +525,8 @@ class NetworkSet:
 
         Example
         -------
-        >>> my_ntwk_set.__add_a_plot_minmax('s')
+        >>> ns = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
+        >>> ns.plot_minmax_bounds_s_mag()
 
 
         """
@@ -624,12 +628,12 @@ class NetworkSet:
 
         Examples
         --------
-        >>> ns = rf.networkSet.NetworkSet.from_dir('mydir')
+        >>> ns = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
         >>> ns.sort()
 
         Sort by other property:
 
-        >>> ns.sort(key= lambda x: x.voltage)
+        >>> ns.sort(key= lambda x: x.s_mag.max())
 
         Returns a new NetworkSet:
 
@@ -689,7 +693,8 @@ class NetworkSet:
 
         Examples
         -----------
-        >>> ns.filter('monday')
+        >>> ns = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
+        >>> ns.filter('ntwk1')
 
         """
         return NetworkSet([k for k in self if s in k.name])
@@ -832,7 +837,8 @@ class NetworkSet:
 
         Example
         -------
-        >>> my_ntwk_set.set_wise_func(mean,'s')
+        >>> ns = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
+        >>> ns.set_wise_function(np.mean,'s')
 
         """
         return fon(self.ntwk_set, func, a_property, *args, **kwargs)
@@ -868,6 +874,7 @@ class NetworkSet:
 
         Example
         -------
+        >>> my_ntwk_set = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
         >>> (ntwk_mean, ntwk_lb, ntwk_ub) = my_ntwk_set.uncertainty_ntwk_triplet('s')
         >>> (ntwk_mean, ntwk_lb, ntwk_ub) = my_ntwk_set.uncertainty_ntwk_triplet('s_mag')
 
@@ -887,7 +894,7 @@ class NetworkSet:
 
         this is just:
 
-        `[rf.now_string_2_dt(k.name ) for k in self]`
+        `[rf.util.now_string_2_dt(k.name ) for k in self]`
 
 
         """
@@ -917,6 +924,7 @@ class NetworkSet:
 
         Examples
         ---------
+        >>> ns = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
         >>> ns.name = 'my_ns'
         >>> ns.write()
 
@@ -943,6 +951,8 @@ class NetworkSet:
 
         Example
         -------
+        >>> ns = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
+        >>> ns.name = 'my_ns'
         >>> ns.write_spreadsheet()  # the ns.name attribute must exist
         >>> ns.write_spreadsheet(file_name='testing.xlsx')
 
@@ -999,8 +1009,9 @@ class NetworkSet:
 
         Examples
         --------
+        >>> ns = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
         >>> df = ns.ntwk_attr_2_df('s_db', m=1, n=0)
-        >>> df.to_excel('output.xls')  # see Pandas docs for more info
+        >>> df.to_excel('output.xlsx')  # see Pandas docs for more info
 
         """
         from pandas import DataFrame, Index, Series
@@ -1016,7 +1027,7 @@ class NetworkSet:
             )
         return df
 
-    def interpolate_from_network(self, ntw_param: ArrayLike, x: float, interp_kind: str = 'linear'):
+    def interpolate_from_network(self, ntw_param: ArrayLike, x: float, interp_kind: str | int = 'linear'):
         """
         Interpolate a Network from a NetworkSet, as a multi-file N-port network.
 
@@ -1034,10 +1045,13 @@ class NetworkSet:
             to the length of the NetworkSet
         x : real
             Point to evaluate the interpolated network at
-        interp_kind: str
-            Specifies the kind of interpolation as a string: 'linear', 'nearest', 'zero', 'slinear', 'quadratic',
-            'cubic'. See :class:`scipy.interpolate.interp1d` for detailed description.
+        interp_kind: str or int
+            Specifies the kind of interpolation as a string or an int: 'linear', 'nearest', 'zero', 'slinear',
+            'quadratic', 'cubic'. If using an int, it describes the order of the spline interpolator.
+            See :class:`scipy.interpolate.interp1d` for detailed description.
             Default is 'linear'.
+            Duplicated values in `ntw_param` may cause the interpolation to
+            fail depending on the `interp_kind` used.
 
         Returns
         -------
@@ -1048,6 +1062,7 @@ class NetworkSet:
         -------
         Assuming that `ns` is a NetworkSet containing 3 Networks (length=3) :
 
+        >>> ns = rf.networkSet.NetworkSet.from_zip('ntwks.zip')
         >>> param_x = [1, 2, 3]  # a parameter associated to each Network
         >>> x0 = 1.5  # parameter value to interpolate for
         >>> interp_ntwk = ns.interpolate_from_network(param_x, x0)
@@ -1285,35 +1300,41 @@ class NetworkSet:
         Creating a dummy example:
 
         >>> params = [
-                {'a':0, 'X':10, 'c':'A'},
-                {'a':1, 'X':10, 'c':'A'},
-                {'a':2, 'X':10, 'c':'A'},
-                {'a':1, 'X':20, 'c':'A'},
-                {'a':0, 'X':20, 'c':'A'},
-                ]
+        ...     {'a':0, 'X':10, 'c':'A'},
+        ...     {'a':1, 'X':10, 'c':'A'},
+        ...     {'a':2, 'X':10, 'c':'A'},
+        ...     {'a':1, 'X':20, 'c':'A'},
+        ...     {'a':0, 'X':20, 'c':'A'},
+        ...     ]
         >>> freq1 = rf.Frequency(75, 110, 101, 'ghz')
         >>> ntwks_params = [rf.Network(frequency=freq1,
-                                       s=np.random.rand(len(freq1),2,2),
-                                       name=f'ntwk_{m}',
-                                       comment=f'ntwk_{m}',
-                                       params=params) \
-                                    for (m, params) in enumerate(params) ]
+        ...                            s=np.random.rand(len(freq1),2,2),
+        ...                            name=f'ntwk_{m}',
+        ...                            comment=f'ntwk_{m}',
+        ...                            params=params)
+        ...                         for (m, params) in enumerate(params) ]
         >>> ns = rf.networkSet.NetworkSet(ntwks_params)
 
         Selecting the sub-NetworkSet matching scalar parameters:
 
-        >>> ns.sel({'a': 1})  # len == 2
-        >>> ns.sel({'a': 0, 'X': 10})  # len == 1
+        >>> len(ns.sel({'a': 1}))
+        2
+        >>> len(ns.sel({'a': 0, 'X': 10}))
+        1
 
         Selectong the sub-NetworkSet matching a range of parameters:
 
-        >>> ns.sel({'a': 0, 'X': [10,20]})  # len == 2
-        >>> ns.sel({'a': [0,1], 'X': [10,20]}) # len == 4
+        >>> len(ns.sel({'a': 0, 'X': [10,20]}))
+        2
+        >>> len(ns.sel({'a': [0,1], 'X': [10,20]}))
+        4
 
         If using a parameter name of value that does not exist, returns empty NetworkSet:
 
-        >>> ns.sel({'a': -1})  # len == 0
-        >>> ns.sel({'duh': 0})  # len == 0
+        >>> len(ns.sel({'a': -1}))
+        0
+        >>> len(ns.sel({'duh': 0}))
+        0
 
         """
         from collections.abc import Iterable
@@ -1345,9 +1366,20 @@ class NetworkSet:
 
 
     def interpolate_from_params(self, param: str, x: float,
-                                sub_params: dict=None, interp_kind: str = 'linear'):
+                                sub_params: dict=None, interp_kind: str | int = 'linear'):
         """
         Interpolate a Network from given parameters of NetworkSet's Networks.
+
+        The value of `param` must be unique across the selected Networks:
+        if several Networks share the same value of `param`, there is no
+        unique Network to interpolate from at that value, so a ValueError
+        is raised. How to aggregate such Networks (for example replicates
+        of the same measurement) is left to the user: aggregate them
+        beforehand so that each value of `param` is associated with a
+        single Network.
+        If the parameters other than `param` are not fixed by `sub_params`
+        and take several values in the NetworkSet, the interpolation is
+        ambiguous and a ValueError is raised.
 
         Parameters
         ----------
@@ -1359,9 +1391,11 @@ class NetworkSet:
             Dictionary of parameter/values to filter the NetworkSet,
             if necessary to avoid an ambiguity.
             Default is empty dict.
-        interp_kind: str
-            Specifies the kind of interpolation as a string: 'linear', 'nearest',
-            'zero', 'slinear', 'quadratic', 'cubic'.
+        interp_kind: str or int
+            Specifies the kind of interpolation as a string or an int:
+            'linear', 'nearest', 'zero', 'slinear', 'quadratic', 'cubic'.
+            If using an int, it describes the order of the spline
+            interpolator.
             Cf :class:`scipy.interpolate.interp1d` for detailed description.
             Default is 'linear'.
 
@@ -1379,19 +1413,19 @@ class NetworkSet:
         Creating a dummy example:
 
         >>> params = [
-                {'a':0, 'X':10, 'c':'A'},
-                {'a':1, 'X':10, 'c':'A'},
-                {'a':2, 'X':10, 'c':'A'},
-                {'a':1, 'X':20, 'c':'A'},
-                {'a':0, 'X':20, 'c':'A'},
-                ]
+        ...     {'a':0, 'X':10, 'c':'A'},
+        ...     {'a':1, 'X':10, 'c':'A'},
+        ...     {'a':2, 'X':10, 'c':'A'},
+        ...     {'a':1, 'X':20, 'c':'A'},
+        ...     {'a':0, 'X':20, 'c':'A'},
+        ...     ]
         >>> freq1 = rf.Frequency(75, 110, 101, 'ghz')
         >>> ntwks_params = [rf.Network(frequency=freq1,
-                                       s=np.random.rand(len(freq1),2,2),
-                                       name=f'ntwk_{m}',
-                                       comment=f'ntwk_{m}',
-                                       params=params) \
-                                    for (m, params) in enumerate(params) ]
+        ...                            s=np.random.rand(len(freq1),2,2),
+        ...                            name=f'ntwk_{m}',
+        ...                            comment=f'ntwk_{m}',
+        ...                            params=params)
+        ...                         for (m, params) in enumerate(params) ]
         >>> ns = rf.networkSet.NetworkSet(ntwks_params)
 
         Interpolated Network for a=1.2 within X=10 Networks:
@@ -1425,7 +1459,40 @@ class NetworkSet:
 
         # interpolating the sub-NetworkSet matching the passed sub-parameters
         sub_ns = self.sel(sub_params)
-        interp_ntwk = sub_ns.interpolate_from_network(sub_ns.coords[param],
+
+        if len(sub_ns) == 0:
+            raise ValueError('No Network matches the passed sub-parameters.')
+
+        # the interpolation must not be ambiguous: once the sub-parameters
+        # are fixed, every other parameter must be constant in the
+        # sub-NetworkSet, otherwise the interpolation could be performed
+        # along different combinations of the other parameters
+        for p in sub_ns.dims:
+            if p != param and len(sub_ns.coords[p]) > 1:
+                raise ValueError(
+                    f'Ambiguous interpolation: parameter {p} takes multiple '
+                    f'values {sub_ns.coords[p]} in the selected NetworkSet. '
+                    f'Use sub_params to select a single value of {p}.')
+
+        # parameter value associated to each Network of the sub-NetworkSet
+        param_values = sub_ns.params_values[param]
+
+        # duplicated parameter values are ambiguous: several Networks
+        # share the same value of `param`, so there is no unique Network
+        # to interpolate from at that value. How to aggregate them is
+        # left to the user.
+        if len(set(param_values)) != len(param_values):
+            duplicated = sorted({value for value in param_values
+                                 if param_values.count(value) > 1})
+            raise ValueError(
+                f'Duplicated values of parameter {param}: {duplicated} '
+                f'in the selected NetworkSet. interpolate_from_params '
+                f'does not aggregate Networks sharing the same value of '
+                f'{param}: aggregate them first (e.g. by averaging them) '
+                f'so that each value of {param} is associated with a '
+                f'single Network.')
+
+        interp_ntwk = sub_ns.interpolate_from_network(param_values,
                                                       x, interp_kind)
 
         return interp_ntwk
@@ -1513,7 +1580,8 @@ def func_on_networks(ntwk_list, func, attribute='s',name=None, *args,\
     ----------
     averaging can be implemented with func_on_networks by
 
-    >>> func_on_networks(ntwk_list, mean)
+    >>> ntwk_list = [rf.Network('myntwk.s1p'), rf.Network('myntwk2.s1p')]
+    >>> rf.networkSet.func_on_networks(ntwk_list, np.mean)
 
     """
     data_matrix = np.array([getattr(ntwk, attribute) for ntwk in ntwk_list])
@@ -1532,7 +1600,7 @@ fon = func_on_networks
 
 def getset(ntwk_dict, s, *args, **kwargs):
     r"""
-    Creates a :class:`NetworkSet`, of all :class:`~skrf.network.Network`s
+    Creates a :class:`NetworkSet`, of all :class:`~skrf.network.Network`
     objects in a dictionary that contain `s` in its key. This is useful
     for dealing with the output of
     :func:`~skrf.io.general.load_all_touchstones`, which contains
@@ -1555,9 +1623,9 @@ def getset(ntwk_dict, s, *args, **kwargs):
 
     Examples
     ---------
-    >>>ntwk_dict = rf.load_all_touchstone('my_dir')
-    >>>set5v = getset(ntwk_dict,'5v')
-    >>>set10v = getset(ntwk_dict,'10v')
+    >>> ntwk_dict = rf.io.load_all_touchstones('.')
+    >>> set5v = rf.networkSet.getset(ntwk_dict,'5v')
+    >>> set10v = rf.networkSet.getset(ntwk_dict,'10v')
     """
     ntwk_list = [ntwk_dict[k] for k in ntwk_dict if s in k]
     if len(ntwk_list) > 0:

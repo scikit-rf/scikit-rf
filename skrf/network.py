@@ -1,7 +1,7 @@
 """
 .. module:: skrf.network
 ========================================
-network (:mod:`skrf.network`)
+:mod:`network <skrf.network>`
 ========================================
 
 Provide an n-port network class and associated functions.
@@ -183,10 +183,11 @@ Network utilities
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Literal, NoReturn, TextIO, get_args
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence, Sized
+    from collections.abc import Callable, Sized
 
     from .plotting import Axes
 
@@ -230,6 +231,7 @@ from .constants import (
     SparamFormatT,
 )
 from .frequency import Frequency
+from .parameters import NetworkParameter
 from .plotting import axes_kwarg
 from .time import get_window, time_gate
 from .util import copy_doc, find_nearest_index, get_extn, get_fid, partial_with_docs
@@ -299,6 +301,9 @@ class Network:
         z = ntwk.z.copy()
         z[:, 0, 0] = 0
         ntwk.z = z
+
+    Augmented assignment is an in-place write as well, so ``ntwk.z *= 2`` raises
+    too. Write ``ntwk.z = ntwk.z * 2`` instead.
 
     Use ``ntwk.z.copy()`` on its own when you only need an array you can modify.
 
@@ -933,8 +938,9 @@ class Network:
 
         Multidimensional indexing:
         >>> import skrf as rf
-        >>> b = rf.Network("sometouchstonefile.s2p")
-        >>> c = b['80mhz', 'first_port_name', 'second_port_name']
+        >>> b = rf.Network('ntwk1.s2p')
+        >>> b.port_names = ['first_port_name', 'second_port_name']
+        >>> c = b['2ghz', 'first_port_name', 'second_port_name']
         >>> d = b['first_port_name', 'second_port_name']
 
         Equivalently:
@@ -1071,11 +1077,11 @@ class Network:
         prop = getattr(self, prop_name)
         # computed, so read-only like z, y, ...; np.real and np.imag return
         # views, so copy first rather than lock s itself through the view
-        return _read_only(np.array(self.COMPONENT_FUNC_DICT[conversion](prop)))
+        return _read_only(np.array(self.COMPONENT_FUNC_DICT[conversion](np.asarray(prop))))
 
     # PRIMARY PROPERTIES
     @property
-    def s(self) -> np.ndarray:
+    def s(self) -> NetworkParameter:
         """
         Scattering parameter matrix.
 
@@ -1102,7 +1108,7 @@ class Network:
         ----------
         .. [#] http://en.wikipedia.org/wiki/Scattering_parameters
         """
-        return self._s
+        return NetworkParameter._attach(self._s, self, 's')
 
     @s.setter
     def s(self, s: np.ndarray) -> None:
@@ -1226,7 +1232,7 @@ class Network:
         self.s = s2s(s, self.z0, self.s_def, 'pseudo')
 
     @property
-    def g(self) -> np.ndarray:
+    def g(self) -> NetworkParameter:
         """
         Inverse hybrid parameter matrix.
 
@@ -1261,14 +1267,14 @@ class Network:
         ----------
         .. [#] https://en.wikipedia.org/wiki/Two-port_network#Inverse_hybrid_parameters_(g-parameters)
         """
-        return _read_only(s2g(self.s, self.z0, s_def=self.s_def))
+        return NetworkParameter._attach(_read_only(s2g(self._s, self.z0, s_def=self.s_def)), self, 'g')
 
     @g.setter
     def g(self, value: np.ndarray) -> None:
         self._s = g2s(fix_param_shape(value), self.z0, s_def=self.s_def)
 
     @property
-    def h(self) -> np.ndarray:
+    def h(self) -> NetworkParameter:
         """
         Hybrid parameter matrix.
 
@@ -1303,14 +1309,14 @@ class Network:
         ----------
         .. [#] http://en.wikipedia.org/wiki/Two-port_network#Hybrid_parameters_(h-parameters)
         """
-        return _read_only(s2h(self.s, self.z0, s_def=self.s_def))
+        return NetworkParameter._attach(_read_only(s2h(self._s, self.z0, s_def=self.s_def)), self, 'h')
 
     @h.setter
     def h(self, value: np.ndarray) -> None:
         self._s = h2s(fix_param_shape(value), self.z0, s_def=self.s_def)
 
     @property
-    def y(self) -> np.ndarray:
+    def y(self) -> NetworkParameter:
         """
         Admittance parameter matrix.
 
@@ -1344,14 +1350,14 @@ class Network:
         ----------
         .. [#] http://en.wikipedia.org/wiki/Admittance_parameters
         """
-        return _read_only(s2y(self._s, self.z0, s_def=self.s_def))
+        return NetworkParameter._attach(_read_only(s2y(self._s, self.z0, s_def=self.s_def)), self, 'y')
 
     @y.setter
     def y(self, value: np.ndarray) -> None:
         self._s = y2s(fix_param_shape(value), self.z0, s_def=self.s_def)
 
     @property
-    def z(self) -> np.ndarray:
+    def z(self) -> NetworkParameter:
         """
         Impedance parameter matrix.
 
@@ -1385,14 +1391,14 @@ class Network:
         ----------
         .. [#] http://en.wikipedia.org/wiki/impedance_parameters
         """
-        return _read_only(s2z(self._s, self.z0, s_def=self.s_def))
+        return NetworkParameter._attach(_read_only(s2z(self._s, self.z0, s_def=self.s_def)), self, 'z')
 
     @z.setter
     def z(self, value: np.ndarray) -> None:
         self._s = z2s(fix_param_shape(value), self.z0, s_def=self.s_def)
 
     @property
-    def t(self) -> np.ndarray:
+    def t(self) -> NetworkParameter:
         """
         Scattering transfer parameter matrix.
 
@@ -1429,7 +1435,7 @@ class Network:
         -----------
         .. [#] http://en.wikipedia.org/wiki/Scattering_parameters#Scattering_transfer_parameters
         """
-        return _read_only(s2t(self.s))
+        return NetworkParameter._attach(_read_only(s2t(self._s)), self, 't')
 
     @t.setter
     def t(self, value: np.ndarray) -> None:
@@ -1468,7 +1474,7 @@ class Network:
         raise NotImplementedError
 
     @property
-    def a(self) -> np.ndarray:
+    def a(self) -> NetworkParameter:
         """
         abcd parameter matrix. Used to cascade two-ports.
 
@@ -1503,7 +1509,7 @@ class Network:
         ----------
         .. [#] http://en.wikipedia.org/wiki/impedance_parameters
         """
-        return _read_only(s2a(self.s, self.z0, s_def=self.s_def))
+        return NetworkParameter._attach(_read_only(s2a(self._s, self.z0, s_def=self.s_def)), self, 'a')
 
     @a.setter
     def a(self, value: np.ndarray) -> None:
@@ -1614,6 +1620,10 @@ class Network:
         It is defined such that the inverse of the s-matrix cascaded with itself
         is a unity scattering transfer parameter (T) matrix.
 
+        Power waves are converted to pseudo waves for the inversion, because
+        power waves are not continuous across a junction if the port impedance
+        is complex.
+
         Returns
         -------
         inv : a :class:`Network` object
@@ -1626,11 +1636,14 @@ class Network:
         if self.number_of_ports < 2:
             raise (TypeError('One-Port Networks don\'t have inverses'))
         out = self.copy()
-        out.s = inv(self.s)
+        power = self.s_def == 'power'
+        out.s = inv(s2s(self.s, self.z0, 'pseudo', 'power') if power else self.s)
         # flip the port impedances, nports is even guaranteed by inv() method
         port_pairs: int = self.nports // 2
         out.z0[:, :port_pairs] = self.z0[:, port_pairs:]
         out.z0[:, port_pairs:] = self.z0[:, :port_pairs]
+        if power:
+            out.s = s2s(out.s, out.z0, 'power', 'pseudo')
         # flip the port names the same way
         if self.port_names is not None:
             port_names = self.port_names.copy()
@@ -1906,6 +1919,10 @@ class Network:
         --------
         >>> ntwk = skrf.data.ring_slot
         >>> for (idx_i, idx_j) in ntwk.port_tuples: print(idx_i, idx_j)
+        0 0
+        1 0
+        0 1
+        1 1
 
         """
         return [(y, x) for x in range(self.nports) for y in range(self.nports)]
@@ -2381,8 +2398,8 @@ class Network:
 
         Examples
         --------
-        >>> a = rf.N()
-        >>> b = rf.N('my_file.s2p')
+        >>> a = rf.Network()
+        >>> b = rf.Network('my_file.s2p')
         >>> a.copy_from (b)
         """
         # assignment order matters here since there are checks in some setters
@@ -2418,8 +2435,9 @@ class Network:
             ntwk.name = self.name
 
         if self.noise is not None and self.noise_freq is not None:
-            ntwk.noise = np.copy(self.noise[key,:])
-            ntwk.noise_freq = copy(self.noise_freq[key])
+            # the noise data has its own frequency axis, `key` indexes the s-parameters only
+            ntwk.noise = np.copy(self.noise)
+            ntwk.noise_freq = copy(self.noise_freq)
 
         try:
             ntwk.port_names = copy(self.port_names)
@@ -2443,10 +2461,13 @@ class Network:
         >>> import skrf as rf
         >>> from skrf.frequency import InvalidFrequencyWarning
         >>> with warnings.catch_warnings(record=True) as warns:
-        >>>     net = rf.Network('corrupted_network.s2p')
-        >>>     w = [w for w in warns if issubclass(w.category, InvalidFrequencyWarning)]
-        >>>     if w:
-        >>>         net.drop_non_monotonic_increasing()
+        ...     warnings.simplefilter('always')
+        ...     net = rf.Network('corrupted_network.s1p')
+        ...     w = [w for w in warns if issubclass(w.category, InvalidFrequencyWarning)]
+        ...     if w:
+        ...         net.drop_non_monotonic_increasing()
+        >>> net.f
+        array([2.e+09, 3.e+09])
 
         """
         idx = self.frequency.drop_non_monotonic_increasing()
@@ -2523,7 +2544,7 @@ class Network:
 
         >>> filepath = 'ntwk1.s2p'
         >>> with open(filepath, 'r') as f:
-        >>>     content = f.read()
+        ...     content = f.read()
         >>> n = rf.Network.from_string(content)
         """
 
@@ -3045,7 +3066,7 @@ class Network:
             if ntwk.number_of_ports == 2:
                 # write noise data if it exists
                 if ntwk.noisy and write_noise:
-                    self._write_noisedata(output, format_spec_nf_freq, format_spec_nf_min,
+                    ntwk._write_noisedata(output, format_spec_nf_freq, format_spec_nf_min,
                                           format_spec_g_opt_mag, format_spec_g_opt_phase,
                                           format_spec_rn, version)
 
@@ -3061,16 +3082,20 @@ class Network:
     def _write_noisedata(self, output, format_spec_nf_freq: str = '{}', format_spec_nf_min: str = '{}',
                          format_spec_g_opt_mag: str = '{}', format_spec_g_opt_phase: str = '{}',
                          format_spec_rn: str = '{}', version: str = "1.0"):
-        ntwk = self.copy()
-
         if version in {"2.0", "2.1"}:
             output.write("[Noise Data]\n")
         else:
             output.write("! Noise Data\n")
         output.write("! freq\tnf_min_db\tmagGOpt\tdegGOpt\tRn_eff\n")
-        new = ntwk.copy()
-        new.resample(ntwk.f_noise) # only write data from original noise freqs
-        for f, nf, g_opt, rn, z0 in zip(new.f_noise.f_scaled, new.nfmin_db, new.g_opt, new.rn, new.z0):
+        new = self.copy()
+        if not np.array_equal(self.f, self.f_noise.f):
+            # Noise is already on its own frequency grid. Resample only the network parameters.
+            new.noise = None
+            new.resample(self.f_noise)
+            new.noise = self.noise
+        # The option line specifies one frequency unit for both network and noise data.
+        noise_frequencies = new.f_noise.f / self.frequency.multiplier
+        for f, nf, g_opt, rn, z0 in zip(noise_frequencies, new.nfmin_db, new.g_opt, new.rn, new.z0):
             effective_rn = rn if version in {"2.0", "2.1"} else rn/z0[0].real
             output.write(format_spec_nf_freq.format(f) + ' ' \
                     + format_spec_nf_min.format(nf) + ' ' \
@@ -3107,9 +3132,9 @@ class Network:
 
         Examples
         --------
-        >>> n = rf.N(f=[1,2,3],s=[1,1,1],z0=50, name = 'open')
+        >>> n = rf.Network(f=[1,2,3],s=[1,1,1],z0=50, name = 'open')
         >>> n.write()
-        >>> n2 = rf.read('open.ntwk')
+        >>> n2 = rf.io.read('open.ntwk')
 
         See Also
         --------
@@ -3146,8 +3171,8 @@ class Network:
 
         Examples
         --------
-        >>> rf.read('myfile.ntwk')
-        >>> rf.read('myfile.p')
+        >>> rf.io.read('myfile.ntwk')
+        >>> rf.io.read('myfile.p')
 
         See Also
         --------
@@ -3397,8 +3422,11 @@ class Network:
         # interpolate noise data too
         if self.noisy:
           f_noise = self.noise_freq.f
-          f_noise_new = new_frequency.f
-          noise_new = f_interp(f_noise, self.noise, axis=0, **kwargs)(f_noise_new)
+          if f_noise.size == 1 and np.array_equal(f_noise, f_new):
+              # Keep the copied sample. Linear interpolation needs two points.
+              noise_new = result.noise
+          else:
+              noise_new = f_interp(f_noise, self.noise, axis=0, **kwargs)(f_new)
 
         if return_array:
             return x_new
@@ -3885,6 +3913,7 @@ class Network:
 
         To flip the ports of a 2-port network 'foo':
 
+        >>> foo, bar, duck = rf.data.line, rf.data.tee, rf.data.tee
         >>> foo.renumber( [0,1], [1,0] )
 
         To rotate the ports of a 3-port network 'bar' so that port 0 becomes port 1:
@@ -4075,7 +4104,7 @@ class Network:
         ntwk : :class:`Network` object
             Resulting time-gated Network
 
-        see `skrf.time_domain.time_gate`
+        see `skrf.time.time_gate`
         """
         return time_gate(self, *args, **kw)
 
@@ -4199,6 +4228,7 @@ class Network:
         Examples
         --------
         >>> from numpy.linalg import inv
+        >>> ntwk = rf.data.ring_slot
         >>> ntwk.func_on_parameter(inv)
         """
         ntwkB = self.copy()
@@ -4270,7 +4300,7 @@ class Network:
         """
         Compute the error between s-parameters of this network and another network `ntwk`.
 
-        See `skrf.s_error()`.
+        See `skrf.network.s_error()`.
         """
         return s_error(ntwkA=self, ntwkB=ntwk, error_function=error_function)
 
@@ -4313,6 +4343,7 @@ class Network:
             | Port 1 (single-ended, 50 ohms) --> Port 1 (differential mode, 100 ohms)
             | Port 2 (single-ended, 50 ohms) --> Port 2 (common mode, 25 ohms)
 
+        >>> ntwk = rf.data.tee
         >>> ntwk.renumber([0,1,2], [2,1,0])
         >>> ntwk.se2gmm(p=1)
         >>> ntwk.renumber([0,1,2], [1,2,0])
@@ -4553,8 +4584,8 @@ class Network:
         if z0_se is None:
             z0_se = self.z0.copy()
             z0_avg = 0.5*(0.5*z0_se[:, 0:p] + 2*z0_se[:, p:2*p])
-            z0_se[:, 0:p] = z0_avg
-            z0_se[:, p:2 * p] = z0_avg
+            z0_se[:, 0:2*p:2] = z0_avg
+            z0_se[:, 1:2*p:2] = z0_avg
         else:
             # Make sure shape is correct
             # Only set mixed mode ports
@@ -5286,7 +5317,7 @@ class Network:
     logx : Boolean, optional
         Enable logarithmic x-axis, default off
     \**kwargs : arguments, keyword arguments
-        passed to :func:`matplotlib.plot`
+        passed to :func:`matplotlib.pyplot.plot`
 
     Note
     ----
@@ -5296,6 +5327,7 @@ class Network:
 
     Examples
     --------
+    >>> myntwk = rf.Network('ntwk1.s2p').extrapolate_to_dc()
     >>> myntwk.plot_{attribute}_{conversion}(m=1,n=0,color='r')
 
     """
@@ -5395,7 +5427,7 @@ class Network:
     plot_attribute.__doc__ = _plot_attribute_doc.format(
         attribute="conversion",
         conversion="attribute",
-        x_axis="frequency or time")
+        x_axis="frequency or time").replace("plot_conversion_attribute(", "plot_attribute('s', 'db', ")
 
     @copy_doc(rfplt.plot)
     def plot(self, *args, **kwargs):
@@ -5481,6 +5513,19 @@ for func_name, (_func, prop_name, conversion) in Network._generated_functions().
 for prop_name in Network.PRIMARY_PROPERTIES:
     setattr(Network, f"plot_{prop_name}_polar", partial_with_docs(Network.plot_prop_polar, prop_name))
     setattr(Network, f"plot_{prop_name}_complex", partial_with_docs(Network.plot_prop_complex, prop_name))
+
+# the scalar components of each parameter, like ntwk.s.db, from the same table as ntwk.s_db.
+# time_impulse and time_step are left out, they have no values, only the plots plot_s_time_step and the like
+for _conversion, _func in Network.COMPONENT_FUNC_DICT.items():
+    if _func is None:
+        continue
+    setattr(NetworkParameter, _conversion, property(
+        fget=lambda self, conversion=_conversion, func=_func: self._project(conversion, func),
+        doc=f"""
+        The {_conversion} component of the parameter matrix, as a :class:`~skrf.parameters.Projection`.
+
+        Same values as the flat attribute, ``ntwk.s.{_conversion}`` equals ``ntwk.s_{_conversion}``.
+        """))
 
 COMPONENT_FUNC_DICT = Network.COMPONENT_FUNC_DICT
 PRIMARY_PROPERTIES = Network.PRIMARY_PROPERTIES
@@ -5627,15 +5672,17 @@ def connect(ntwkA: Network, k: int | str, ntwkB: Network, l: int | str, num: int
 
     >>> ntwkA = rf.Network('ntwkA.s2p')
     >>> ntwkB = rf.Network('ntwkB.s2p')
-    >>> ntwkC = rf.connect(ntwkA, 1, ntwkB,0)
+    >>> ntwkC = rf.network.connect(ntwkA, 1, ntwkB,0)
 
     Ports of networks with named ports can be given by name
 
-    >>> ntwkA.port_names
-    ['in', 'out']
-    >>> ntwkC = rf.connect(ntwkA, 'out', ntwkB, 0)
+    >>> ntwkA.port_names = ['in', 'out']
+    >>> ntwkC = rf.network.connect(ntwkA, 'out', ntwkB, 0)
 
     """
+    # read before ntwkA is sliced or converted, copy() does not keep the flag
+    deembed = ntwkA.deembed
+
     # some checking
     try:
         check_frequency_equal(ntwkA, ntwkB)
@@ -5778,7 +5825,7 @@ def connect(ntwkA: Network, k: int | str, ntwkB: Network, l: int | str, num: int
         raise (NotImplementedError)
 
       # interpolate abcd into the set of noise frequencies
-      if ntwkA.deembed:
+      if deembed:
           if ntwkA.frequency.f.size > 1:
               a_real = scipy.interpolate.interp1d(
                   ntwkA.frequency.f,
@@ -5918,14 +5965,14 @@ def parallelconnect(ntwks: Sequence[Network] | Network,
     >>> # Prepare the example Networks
     >>> ntwkA = rf.Network('ntwkA.s2p')
     >>> ntwkB = rf.Network('ntwkB.s2p')
-    >>> ntwkC = rf.connect('ntwkC.s4p')
+    >>> ntwkC = rf.Network('ntwkC.s4p')
     >>>
     >>> # 1) Open port 1 of ntwkA
     >>> #    +-----+
     >>> #   [0] A [1]--Open
     >>> #    +-----+
     >>> #
-    >>> rf.parallelconnect(ntwkA, [1])
+    >>> rf.network.parallelconnect(ntwkA, [1])
     >>>
     >>>
     >>> # 2) Connect ntwkA's port 1 to ntwkB's port 0
@@ -5933,7 +5980,7 @@ def parallelconnect(ntwks: Sequence[Network] | Network,
     >>> #   [0] A [1]---[0] B [1]
     >>> #    +-----+     +-----+
     >>> #
-    >>> rf.parallelconnect([ntwkA, ntwkB], [1, 0])
+    >>> rf.network.parallelconnect([ntwkA, ntwkB], [1, 0])
     >>>
     >>>
     >>> # 3) Innerconnect the ntwkC's port 1 and 3
@@ -5943,7 +5990,7 @@ def parallelconnect(ntwks: Sequence[Network] | Network,
     >>> #  |    [3]--+
     >>> #  +-----+
     >>> #
-    >>> rf.parallelconnect(ntwkC, [[2, 3]])
+    >>> rf.network.parallelconnect(ntwkC, [[2, 3]])
     >>>
     >>>
     >>> # 4) Parallel connect the ntwkA's port 1, ntwkB's port 1 and ntwkC's port 0
@@ -5955,7 +6002,7 @@ def parallelconnect(ntwks: Sequence[Network] | Network,
     >>> # [0] B [1]---+    +-----+
     >>> #  +-----+
     >>> #
-    >>> rf.parallelconnect([ntwkA, ntwkB, ntwkC], [1, 1, 0])
+    >>> rf.network.parallelconnect([ntwkA, ntwkB, ntwkC], [1, 1, 0])
     >>>
     >>>
     >>> # 5) The port order of connected ntwk follows the order of ntwks and ports
@@ -6103,7 +6150,7 @@ def innerconnect(ntwkA: Network, k: int | str, l: int | str, num: int = 1) -> Ne
     To connect ports '0' and port '1' on ntwkA
 
     >>> ntwkA = rf.Network('ntwkA.s3p')
-    >>> ntwkC = rf.innerconnect(ntwkA, 0,1)
+    >>> ntwkC = rf.network.innerconnect(ntwkA, 0,1)
 
     """
     k = _port_index(ntwkA, k)
@@ -6241,8 +6288,56 @@ def cascade_list(l: Sequence[Network]) -> Network:
     out : 2-port Network
         the results of cascading all networks in the list `l`
 
+    See Also
+    --------
+    cascade : cascade two Networks
+    cascade_2port_s : direct 2-port cascading fast path (Redheffer star product)
     """
+    if not isinstance(l, Sequence):
+        l = list(l)
+
+    if len(l) <= 1:
+        return reduce(cascade, l)
+
+    first = l[0]
+    if (
+        all(ntwk.nports == 2 for ntwk in l)
+        and not any(ntwk.noisy for ntwk in l)
+        and all(ntwk.frequency == first.frequency for ntwk in l[1:])
+        and all(ntwk.s_def == first.s_def for ntwk in l[1:])
+        and not any((ntwk.z0.imag != 0).any() for ntwk in l)
+    ):
+        z0_matches = True
+        for i in range(len(l) - 1):
+            if not np.array_equal(l[i].z0[:, 1], l[i + 1].z0[:, 0]):
+                z0_matches = False
+                break
+
+        if z0_matches:
+            S = first.s.copy()
+            singular = False
+            for ntwk in l[1:]:
+                det = 1.0 - S[..., 1, 1] * ntwk.s[..., 0, 0]
+                if np.allclose(det, 0.0):
+                    singular = True
+                    break
+                S = cascade_2port_s(S, ntwk.s)
+
+            if not singular:
+                out = first.copy(shallow_copy=True)
+                out.s = S
+                out.z0 = np.hstack((first.z0[:, [0]], l[-1].z0[:, [1]]))
+                if any(ntwk.port_names is not None for ntwk in l):
+                    pn_first = first.port_names[0] if first.port_names is not None else '0'
+                    pn_last = l[-1].port_names[1] if l[-1].port_names is not None else '1'
+                    out.port_names = [pn_first, pn_last]
+                else:
+                    out.port_names = None
+                out._ext_attrs = {}
+                return out
+
     return reduce(cascade, l)
+
 
 
 def de_embed(ntwkA: Network, ntwkB: Network) -> Network:
@@ -6297,8 +6392,8 @@ def stitch(ntwkA: Network, ntwkB: Network, **kwargs) -> Network:
     Examples
     --------
     >>> from skrf.data import wr2p2_line, wr1p5_line
-    >>> rf.stitch(wr2p2_line, wr1p5_line)
-    2-Port Network: 'wr2p2,line',  330-750 GHz, 402 pts, z0=[ 50.+0.j  50.+0.j]
+    >>> rf.network.stitch(wr2p2_line, wr1p5_line)
+    2-Port Network: 'wr2p2,line',  330.0-750.0 GHz, 402 pts, z0=[50.+0.j 50.+0.j]
     """
 
     A, B = ntwkA, ntwkB
@@ -6359,12 +6454,12 @@ def overlap_multi(ntwk_list: Sequence[Network]):
 
     Parameters
     ----------
-    ntwk_list  : list of skrf.Networks
+    ntwk_list  : list of skrf.Network
         a list of networks with some overlap
 
     Returns
     -------
-    overlap_list  : list of skrf.Networks
+    overlap_list  : list of skrf.Network
         a list of networks that mutually overlap
 
 
@@ -6407,24 +6502,26 @@ def concat_ports(ntwk_list: Sequence[Network], port_order: Literal["first", "sec
 
     Parameters
     ----------
-    ntwk_list  : list of skrf.Networks
+    ntwk_list  : list of skrf.Network
         ntwks to concatenate
     port_order : ['first', 'second']
 
     Examples
     --------
 
-    >>> concat([ntwkA,ntwkB])
-    >>> concat([ntwkA,ntwkB,ntwkC,ntwkD], port_order='second')
+    >>> ntwkA = rf.Network('ntwkA.s2p')
+    >>> ntwkB = rf.Network('ntwkB.s2p')
+    >>> rf.network.concat_ports([ntwkA,ntwkB])
+    >>> rf.network.concat_ports([ntwkA,ntwkB,ntwkA,ntwkB], port_order='second')
 
     To put for lines in parallel
 
-    >>> from skrf import air
+    >>> from skrf.instances import air
     >>> l1 = air.line(100, z0=[0,1])
     >>> l2 = air.line(300, z0=[2,3])
     >>> l3 = air.line(400, z0=[4,5])
     >>> l4 = air.line(400, z0=[6,7])
-    >>> concat_ports([l1,l2,l3,l4], port_order='second')
+    >>> rf.network.concat_ports([l1,l2,l3,l4], port_order='second')
 
     See Also
     --------
@@ -6504,13 +6601,13 @@ def average(list_of_networks: Sequence[Network], polar: bool = False) -> Network
     Note
     ----
     This same function can be accomplished with properties of a
-    :class:`~skrf.networkset.NetworkSet` class.
+    :class:`~skrf.networkSet.NetworkSet` class.
 
     Examples
     --------
 
     >>> ntwk_list = [rf.Network('myntwk.s1p'), rf.Network('myntwk2.s1p')]
-    >>> mean_ntwk = rf.average(ntwk_list)
+    >>> mean_ntwk = rf.network.average(ntwk_list)
     """
     out_ntwk = list_of_networks[0].copy()
 
@@ -6551,7 +6648,7 @@ def stdev(list_of_networks: Sequence[Network], attr: str = 's') -> np.ndarray:
     --------
 
     >>> ntwk_list = [rf.Network('myntwk.s1p'), rf.Network('myntwk2.s1p')]
-    >>> ntwk_stdev = rf.stdev(ntwk_list)
+    >>> ntwk_stdev = rf.network.stdev(ntwk_list)
     """
     return np.array([getattr(network, attr) for network in list_of_networks]).std(axis=0)
 
@@ -6735,9 +6832,9 @@ def subnetwork(ntwk: Network, ports: Sequence[int | str], offby:int = 1) -> Netw
     --------
 
     >>> tee = rf.data.tee  # 3 port Network
-    >>> tee12 = rf.subnetwork(tee, [0, 1])  # 2 port Network from ports 1 & 2, port 3 matched
-    >>> tee23 = rf.subnetwork(tee, [1, 2])  # 2 port Network from ports 2 & 3, port 1 matched
-    >>> tee13 = rf.subnetwork(tee, [0, 2])  # 2 port Network from ports 1 & 3, port 2 matched
+    >>> tee12 = rf.network.subnetwork(tee, [0, 1])  # 2 port Network from ports 1 & 2, port 3 matched
+    >>> tee23 = rf.network.subnetwork(tee, [1, 2])  # 2 port Network from ports 2 & 3, port 1 matched
+    >>> tee13 = rf.network.subnetwork(tee, [0, 2])  # 2 port Network from ports 1 & 3, port 2 matched
 
     """
     ports = [_port_index(ntwk, port) for port in ports]
@@ -6977,6 +7074,49 @@ def four_oneports_2_twoport(s11: Network, s12: Network, s21: Network, s22: Netwo
 
 
 ## Functions operating on s-parameter matrices
+def cascade_2port_s(A: np.ndarray, B: np.ndarray) -> np.ndarray:
+    """
+    Cascade two 2-port s-matrices directly.
+
+    Computes the scattering parameters of cascading port 1 of 2-port network `A`
+    to port 0 of 2-port network `B`.
+
+    This is the Redheffer star product for 2-port scattering parameter matrices [1]_ [2]_.
+
+    Parameters
+    ----------
+    A : np.ndarray
+        S-parameter matrix of shape (..., 2, 2)
+    B : np.ndarray
+        S-parameter matrix of shape (..., 2, 2)
+
+    Returns
+    -------
+    C : np.ndarray
+        Cascaded S-parameter matrix of shape (..., 2, 2)
+
+    See Also
+    --------
+    connect_s : general n-port S-parameter connection
+    cascade_list : cascade a sequence of Networks
+
+    References
+    ----------
+    .. [1] R. M. Redheffer, "Inequalities for a matrix Riccati equation,"
+       Journal of Mathematics and Mechanics, vol. 8, no. 3, pp. 349-377, 1959.
+    .. [2] https://en.wikipedia.org/wiki/Redheffer_star_product
+    """
+    a11, a12, a21, a22 = A[..., 0, 0], A[..., 0, 1], A[..., 1, 0], A[..., 1, 1]
+    b11, b12, b21, b22 = B[..., 0, 0], B[..., 0, 1], B[..., 1, 0], B[..., 1, 1]
+    d = 1.0 / (1.0 - a22 * b11)
+    C = np.empty_like(A, dtype=np.result_type(A, B))
+    C[..., 0, 0] = a11 + a12 * b11 * a21 * d
+    C[..., 0, 1] = a12 * b12 * d
+    C[..., 1, 0] = b21 * a21 * d
+    C[..., 1, 1] = b22 + b21 * a22 * b12 * d
+    return C
+
+
 def connect_s(A: np.ndarray, k: int, B: np.ndarray, l: int, num: int = 1) -> np.ndarray:
     """
     Connect two n-port networks' s-matrices together.
@@ -7014,6 +7154,7 @@ def connect_s(A: np.ndarray, k: int, B: np.ndarray, l: int, num: int = 1) -> np.
 
     See Also
     --------
+    cascade_2port_s : direct 2-port cascading fast path (Redheffer star product).
     connect : operates on :class:`Network` types
     innerconnect_s : function which implements the connection algorithm
     innerconnect_s_lstsq : actual S-parameter connection algorithm using lstsq.
@@ -7028,6 +7169,11 @@ def connect_s(A: np.ndarray, k: int, B: np.ndarray, l: int, num: int = 1) -> np.
     nA = A.shape[1]  # num ports on A
     nB = B.shape[1]  # num ports on B
     nC = nA + nB  # num ports on C
+
+    if num == 1 and nA == 2 and nB == 2 and k == 1 and l == 0:
+        det = 1.0 - A[..., 1, 1] * B[..., 0, 0]
+        if not np.allclose(det, 0.0):
+            return cascade_2port_s(A, B)
 
     # create composite matrix, appending each sub-matrix diagonally
     C = np.zeros((nf, nC, nC), dtype='complex', order='F')
@@ -8720,8 +8866,8 @@ def renormalize_s(
 
     Examples
     --------
-    >>> s = zeros(shape=(101,2,2))
-    >>> renormalize_s(s, 50,25)
+    >>> s = np.zeros(shape=(101,2,2))
+    >>> s_new = rf.network.renormalize_s(s, 50,25)
 
 
     """
@@ -8802,9 +8948,9 @@ def fix_z0_shape(z0: NumberLike, nfreqs: int, nports: int) -> np.ndarray:
     For a two-port network with 201 frequency points, possible uses may
     be
 
-    >>> z0 = rf.fix_z0_shape(50 , 201,2)
-    >>> z0 = rf.fix_z0_shape([50,25] , 201,2)
-    >>> z0 = rf.fix_z0_shape(range(201) , 201,2)
+    >>> z0 = rf.network.fix_z0_shape(50 , 201,2)
+    >>> z0 = rf.network.fix_z0_shape([50,25] , 201,2)
+    >>> z0 = rf.network.fix_z0_shape(range(201) , 201,2)
 
 
     """
@@ -8850,7 +8996,8 @@ def inv(s: np.ndarray) -> np.ndarray:
     Parameters
     ----------
     s : :class:`numpy.ndarray` (shape fx2nx2n)
-            scattering parameter matrix.
+            scattering parameter matrix. If the port impedances are complex,
+            it must be defined with pseudo waves or traveling waves.
 
     Returns
     -------
@@ -9078,8 +9225,8 @@ def two_port_reflect(ntwk1: Network, ntwk2: Network | None = None, name : str | 
 
     Examples
     --------
-    >>> short,open = rf.Network('short.s1p', rf.Network('open.s1p')
-    >>> rf.two_port_reflect(short,open)
+    >>> short,open = rf.Network('short.s1p'), rf.Network('open.s1p')
+    >>> rf.network.two_port_reflect(short,open)
     """
     result = ntwk1.copy()
     if ntwk2 is None:

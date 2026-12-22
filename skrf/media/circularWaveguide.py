@@ -14,11 +14,10 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import scipy
-from numpy import pi, sqrt, where
+from numpy import pi, sqrt
 
 from .. import constants as _const
 from ..data import materials
-from .freespace import Freespace
 from .media import Media
 
 if TYPE_CHECKING:
@@ -99,7 +98,7 @@ class CircularWaveguide(Media):
     electric conductors.
 
     >>> freq = rf.Frequency(88, 110, 101, 'ghz')
-    >>> rf.CircularWaveguide(freq, r=0.5 * 2.39e-3)
+    >>> rf.media.CircularWaveguide(freq, r=0.5 * 2.39e-3)
 
     """
     def __init__(self, frequency: Frequency | None = None,
@@ -281,8 +280,9 @@ class CircularWaveguide(Media):
 
         Examples
         ---------
+        >>> wg = rf.media.CircularWaveguide(rf.Frequency(88, 110, 101, 'GHz'), r=0.5 * 2.39e-3)
         >>> wg.rho = 2.8e-8
-        >>> wg.rho = 2.8e-8 * ones(len(wg.frequency))
+        >>> wg.rho = 2.8e-8 * np.ones(len(wg.frequency))
         >>> wg.rho = 'al'
         >>> wg.rho = 'aluminum'
         """
@@ -336,12 +336,15 @@ class CircularWaveguide(Media):
 
         .. math::
 
-                k_z = \pm j \sqrt {k_0^2 - k_c^2}
+                k_z = \sqrt {k_c^2 - k_0^2}
 
-        This is:
+        With a lossless filling and lossless walls this is:
 
         * IMAGINARY for propagating modes
         * REAL  for non-propagating modes,
+
+        A lossy filling (complex `ep_r` or `mu_r`) makes it complex throughout. The
+        loss of the walls, :attr:`alpha_c`, is added to it.
 
         Returns
         -------
@@ -350,27 +353,7 @@ class CircularWaveguide(Media):
 
 
         """
-        # This also holds for the circular waveguide
-        ## haringtons form
-        if False: #self.m==1 and self.n==0:
-            fs = Freespace(frequency=self.frequency,
-                           ep_r=self.ep_r,
-                           mu_r=self.mu_r)
-
-            g= where(self.f_norm>1.,
-                     sqrt(1-self.f_norm**(-2))*fs.gamma, # cutton
-                 -1j*sqrt(1-self.f_norm**(2))*fs.gamma)# cutoff
-
-        else:
-            # TODO:  fix this for lossy ep/mu (remove abs?)
-            k0,kc = self.k0, self.kc
-            g=  1j*sqrt(abs(k0**2 - kc**2)) * (k0>kc) +\
-                    sqrt(abs(kc**2- k0**2))*(k0<kc) + \
-                    0*(kc==k0)
-
-        g = g + self.alpha_c *(self.rho is not None)
-
-        return g
+        return np.sqrt(np.asarray(self.kc**2 - self.k0**2, dtype=complex)) + self.alpha_c
 
 
     @property
@@ -383,7 +366,9 @@ class CircularWaveguide(Media):
 
         See property `rho` for setting conductivity.
 
-        Effects of finite conductivity are taken from [#].
+        Effects of finite conductivity are taken from [#]_. The walls are assumed
+        to be non-magnetic. The expression diverges at cutoff and is taken as zero
+        below it, where the evanescent decay of the mode dwarfs the loss of the walls.
 
         References
         ----------
@@ -397,17 +382,19 @@ class CircularWaveguide(Media):
         """
         if self.rho is None:
             return 0
-        r, w, m, n, rho, f_n, mu = self.r, self.frequency.w, self.m, self.n, \
-            self.rho, self.f_norm, self.mu
-        Rs = np.sqrt(w * mu * rho / 2)
-        z0 = np.sqrt(_const.mu_0 / _const.epsilon_0)
-        if (self.mode_type == "tm"):
-            return Rs / r / z0 / np.sqrt(1 - (1 / f_n)**2)
-        elif (self.mode_type == "te"):
+        r, w, m, n = self.r, self.frequency.w, self.m, self.n
+        f_n = np.real(self.f_norm)
+        propagating = f_n > 1.
+        f_n = np.where(propagating, f_n, 2.)  # placeholder, discarded below
+
+        Rs = np.sqrt(w * _const.mu_0 * self.rho / 2)
+        # intrinsic impedance of the filling
+        eta = np.real(np.sqrt(self.mu / self.ep))
+        alpha = Rs / r / eta / np.sqrt(1 - (1 / f_n)**2)
+        if self.mode_type == "te":
             Jp = scipy.special.jnp_zeros(m, n)[-1]
-            return Rs / r / z0 / np.sqrt(1 - (1 / f_n)**2) * ((1 / f_n)**2 + m**2 / (Jp**2 - m**2))
-        else:
-            raise NotImplementedError
+            alpha = alpha * ((1 / f_n)**2 + m**2 / (Jp**2 - m**2))
+        return np.where(propagating, alpha, 0.)
 
     @property
     def z0_characteristic(self) -> NumberLike:

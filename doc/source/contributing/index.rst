@@ -144,6 +144,13 @@ If you want to test a single file or directory, you need to override the default
     pytest -v -c "" skrf/tests/test_network.py
 
 
+The examples in the docstrings are also run as tests, using `scipy-doctest <https://scipy.github.io/scipy_doctest>`_. The names ``rf``, ``skrf`` and ``np`` are available in them, and the files they can read are set up in the top-level ``conftest.py``. If an example shows an output, it has to match, within a tolerance for numbers. To run only the examples of one file:
+
+.. code-block:: sh
+
+    pytest --doctest-only-doctests=true skrf/network.py
+
+
 It is also possible to select some particular tests using the regex option (-k):
 
 .. code-block:: sh

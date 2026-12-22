@@ -2,7 +2,7 @@
 .. module:: skrf.calibration.calibration
 
 ================================================================
-calibration (:mod:`skrf.calibration.calibration`)
+:mod:`calibration <skrf.calibration.calibration>`
 ================================================================
 
 
@@ -128,7 +128,7 @@ from numpy.typing import NDArray
 from .. import __version__ as skrf__version__
 from .. import util
 from ..io.touchstone import read_zipped_touchstones
-from ..mathFunctions import ALMOST_ZERO, cross_ratio, find_closest, find_correct_sign, rand_c, sqrt_phase_unwrap
+from ..mathFunctions import ALMOST_ZERO, cross_ratio, find_closest, rand_c, sqrt_phase_unwrap
 from ..network import (
     Network,
     average,
@@ -418,7 +418,7 @@ class Calibration:
 
         Returns
         -------
-        ideal,measured : tuple of skrf.Networks
+        ideal,measured : tuple of skrf.Network
             the ideal and measured networks which were popped out of the
             calibration
 
@@ -455,7 +455,7 @@ class Calibration:
 
         Returns
         -------
-        ideal,corrected : tuple of skrf.Networks
+        ideal,corrected : tuple of skrf.Network
             the ideal and corrected networks which were removed out of the
             calibration
 
@@ -993,6 +993,7 @@ class Calibration:
 
         Examples
         --------
+        >>> from skrf.data import one_port_cal as cal
         >>> cal.name = 'my_cal'
         >>> cal.write()
 
@@ -1080,7 +1081,7 @@ class Calibration:
 
         See Also
         --------
-        Calibration.residual_networks
+        Calibration.residual_ntwks
         """
 
         NetworkSet(self.residual_ntwks).__getattribute__('plot_'+attr)(**kwargs)
@@ -1156,14 +1157,14 @@ class OnePort(Calibration):
     >>> measured = [rf.Network('measured_short.s1p'),
     ...             rf.Network('measured_open.s1p'),
     ...             rf.Network('measured_load.s1p')]
-    >>> cal = rf.OnePort(measured=measured, ideals=ideals)
+    >>> cal = rf.calibration.OnePort(measured=measured, ideals=ideals)
     >>> dut = cal.apply_cal(rf.Network('measured_dut.s1p'))
 
     A fourth standard makes the problem overdetermined, and it is then solved by least squares:
 
     >>> ideals.append(rf.Network('ideal_offset_short.s1p'))
     >>> measured.append(rf.Network('measured_offset_short.s1p'))
-    >>> cal = rf.OnePort(measured=measured, ideals=ideals)
+    >>> cal = rf.calibration.OnePort(measured=measured, ideals=ideals)
     >>> dut = cal.apply_cal(rf.Network('measured_dut.s1p'))
 
     References
@@ -2109,30 +2110,69 @@ class TwoPortOnePath(TwelveTerm):
         self._coefs = out_coefs
 
     def apply_cal(self, ntwk_tuple):
-        """
-        apply the calibration to a measurement.
+        r"""
+        Apply the calibration to a measurement of a DUT.
 
-        Notes
-        -----
-        Full correction is possible given you have measured your DUT
-        in both orientations. Meaning, you have measured the device,
-        then physically flipped the device and made a second measurement.
+        A two port one path VNA drives only the source port, so one
+        measurement of a 2-port DUT holds its reflection at the source
+        port and its transmission from the source port to the other
+        (passive) port. How much of the DUT can be corrected depends on
+        what is passed:
 
-        This tuple of 2-port Networks is what is meant by
-        (forward,reverse), in the docstring below
+        * A tuple ``(forward, reverse)``: the DUT measured, then
+          physically flipped and measured again. The reverse
+          measurement gives the parameters of the other direction, and
+          both are combined into one composite measurement that is fully
+          corrected with the twelve term model (:class:`TwelveTerm`).
+        * A single Network: the measurement is only partially corrected,
+          with the enhanced response correction (see
+          :class:`EnhancedResponse`). For ``source_port=1``, with the
+          forward error terms directivity :math:`e_{00}`, source match
+          :math:`e_{11}`, reflection tracking :math:`e_{10}e_{01}`,
+          transmission tracking :math:`e_{10}e_{32}` and isolation
+          :math:`e_{30}`, it computes
 
-        If you pass a single 2-port Network, then the measurement will
-        only be partially corrected using what is known as the
-        `EnhancedResponse` calibration.
+          .. math::
+
+              S_{11} = \frac{m_{11} - e_{00}}{e_{10}e_{01} + e_{11}(m_{11} - e_{00})}
+
+              S_{21} = \frac{m_{21} - e_{30}}{e_{10}e_{32}} \left(1 - e_{11}S_{11}\right)
+
+          where :math:`m` is the raw measurement (and likewise for
+          ``source_port=2``, with the ports swapped). This removes the
+          source match error but not the load match of the passive port,
+          so it is exact only if the DUT does not see that load match
+          (for example :math:`S_{12} = S_{22} = 0`, or a perfect load
+          match :math:`e_{22} = 0` at the receiving port); otherwise its
+          accuracy depends on the match at the passive side. The unmeasured :math:`S_{22}` and
+          :math:`S_{12}` (:math:`S_{11}` and :math:`S_{21}` for
+          ``source_port=2``) are set to 0 in the result, and a
+          ``UserWarning`` is issued.
 
         Parameters
         ----------
-        network_tuple: tuple, or Network
-            tuple of 2-port Networks in order (forward, reverse) OR
-            a single 2-port Network.
+        ntwk_tuple : tuple or list of :class:`~skrf.network.Network`, or :class:`~skrf.network.Network`
+            Raw measurement(s) of the 2-port DUT: either the two
+            measurements ``(forward, reverse)``, made with the DUT in its
+            normal orientation and then flipped, or a single measurement.
+            In each Network only the parameters measured from the source
+            port are used.
 
+        Returns
+        -------
+        caled : :class:`~skrf.network.Network`
+            The corrected DUT. For a single measurement, the parameters
+            of the unmeasured direction are 0.
 
+        Warns
+        -----
+        UserWarning
+            If a single measurement is given, as its correction is partial.
 
+        See Also
+        --------
+        EnhancedResponse
+        TwelveTerm.apply_cal
         """
         if isinstance(ntwk_tuple,tuple) or isinstance(ntwk_tuple,list):
             f,r = ntwk_tuple[0].copy(), ntwk_tuple[1].copy()
@@ -2152,8 +2192,13 @@ class TwoPortOnePath(TwelveTerm):
             ntwk = ntwk_tuple.copy()
             sp,rp = self.sp,self.rp
 
-            ntwk.s[:,rp,rp] = 0
-            ntwk.s[:,sp,rp] = 0
+            # Fill the unmeasured raw data with the values that correct to
+            # zero (directivity and isolation of the unused direction). A raw
+            # 0 would correct to a fictitious reflection at the passive port,
+            # which then changes the corrected transmission.
+            unused = 'reverse' if sp == 0 else 'forward'
+            ntwk.s[:,rp,rp] = self.coefs[f'{unused} directivity']
+            ntwk.s[:,sp,rp] = self.coefs[f'{unused} isolation']
             out = TwelveTerm.apply_cal(self, ntwk)
             out.s[:,rp,rp] = 0
             out.s[:,sp,rp] = 0
@@ -2611,6 +2656,14 @@ class TRL(EightTerm):
         This implementation inherits from :class:`EightTerm`. dont
         forget to pass switch_terms.
 
+        Although multiple lines can be supplied, this is not the NIST or TUG
+        multiline algorithm and it does not combine the lines to extend the
+        usable bandwidth. Each line is solved individually and the solutions
+        are passed as standards to :class:`EightTerm`. Line combinations whose
+        phase responses overlap can therefore make the calibration
+        ill-conditioned. For wideband multiline calibration, use
+        :class:`NISTMultilineTRL` or :class:`TUGMultilineTRL` instead.
+
 
         Parameters
         ----------
@@ -2645,15 +2698,15 @@ class TRL(EightTerm):
 
         Ideals is None, so we assume it's close to a flush short:
 
-        >>> trl = TRL(measured=[thru,reflect,line], ideals=None)
+        >>> trl = rf.calibration.TRL(measured=[thru,reflect,line], ideals=None)
 
         Reflect is given as close to a flush short:
 
-        >>> trl = TRL(measured=[thru,reflect,line], ideals=[None,-1,None])
+        >>> trl = rf.calibration.TRL(measured=[thru,reflect,line], ideals=[None,-1,None])
 
         Reflect is given as close to a flush open:
 
-        >>> trl = TRL(measured=[thru,reflect,line], ideals=[None,+1,None])
+        >>> trl = rf.calibration.TRL(measured=[thru,reflect,line], ideals=[None,+1,None])
 
         See Also
         --------
@@ -3727,13 +3780,13 @@ class TUGMultilineTRL(EightTerm):
 
     Normal multiline TRL calibration:
 
-    >>> cal = rf.TUGMultilineTRL(line_meas=[line1,line2,line3], line_lengths=[0, 1e-3, 5e-3], er_est=4-.0j,
-    >>>        reflect_meas=short, reflect_est=-1, reflect_offset=0)
+    >>> cal = rf.calibration.TUGMultilineTRL(line_meas=[line1,line2,line3], line_lengths=[0, 1e-3, 5e-3], er_est=4-.0j,
+    ...        reflect_meas=short, reflect_est=-1, reflect_offset=0)
     >>> dut_cal = cal.apply_cal(dut)
 
     Case of not using reflect measurements:
 
-    >>> cal = rf.TUGMultilineTRL(line_meas=[line1,line2,line3], line_lengths=[0, 1e-3, 5e-3], er_est=4-.0j)
+    >>> cal = rf.calibration.TUGMultilineTRL(line_meas=[line1,line2,line3], line_lengths=[0, 1e-3, 5e-3], er_est=4-.0j)
     >>> dut_cal = cal.apply_cal(dut)  # only S21 and S12 are correct
 
     References
@@ -4463,8 +4516,8 @@ class LRM(EightTerm):
         c1 = -tl[:, 1, 0] - tl[:, 0, 1]
         c0 = wl[:, 1, 1] * xyz2
 
-        z0 = -c1 + np.sqrt(c1**2 - 4*c2*c0)/(2*c2)
-        z1 = -c1 - np.sqrt(c1**2 - 4*c2*c0)/(2*c2)
+        z0 = (-c1 + np.sqrt(c1**2 - 4*c2*c0))/(2*c2)
+        z1 = (-c1 - np.sqrt(c1**2 - 4*c2*c0))/(2*c2)
         zs = np.stack([z0, z1])
 
         grs = np.zeros((2, fpoints), dtype=complex)
@@ -6564,8 +6617,8 @@ def determine_line(thru_m, line_m, line_approx=None):
     Given raw measurements of a `thru` and a matched `line` with unknown
     s21, this will calculate the response of the line. This works for
     lossy lines, and attenuators. The `line_approx`
-    is an approximation to line, this used to choose the correct
-    root sign. If left as `None`, it will be estimated from raw measurements,
+    is an approximation to the line response. The root closest to its
+    complex transmission is selected. If left as `None`, it will be estimated from raw measurements,
     which requires your error networks to be well matched  (S_ij >>S_ii).
 
 
@@ -6624,7 +6677,7 @@ def determine_line(thru_m, line_m, line_approx=None):
     # we need to choose the correct one
     w,v = linalg.eig(C.t)
     s12_0, s12_1 = w[:,0], w[:,1]
-    s12 = find_correct_sign(s12_0, s12_1, line_approx_s21)
+    s12 = find_closest(s12_0, s12_1, line_approx_s21)
     found_line = line_m.copy()
     found_line.s = np.array([[zero, s12],[s12,zero]]).transpose(2,0,1)
     return found_line

@@ -17,7 +17,9 @@ ipython `notebook <http://ipython.org/notebook.html>`_
     Networks
     Connecting_Networks
     Plotting
+    Network_Parameters
     NetworkSet
+    Xarray_and_Zarr
     Circuit
     Calibration
     Deembedding

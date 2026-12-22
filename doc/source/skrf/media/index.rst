@@ -1,5 +1,5 @@
-Media
-=====
+:mod:`media <skrf.media>`
+=========================
 .. automodule:: skrf.media
 
 
@@ -18,3 +18,4 @@ Media Classes
    ~mline.MLine
    ~freespace.Freespace
    ~definedAEpTandZ0.DefinedAEpTandZ0
+

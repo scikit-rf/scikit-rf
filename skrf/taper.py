@@ -1,5 +1,5 @@
 """
-taper (:mod:`skrf.taper`)
+:mod:`taper <skrf.taper>`
 =========================
 
 Taper Objects
@@ -82,7 +82,7 @@ class Taper1D:
         length : number
             physical length of the taper (in `length_unit`)
         length_unit : str
-            unit of length variable. see `skrf.to_meters`
+            unit of length variable. see `skrf.constants.to_meters`
         param : str
             name of the parameter of `med` that varies along the taper
         f_is_normed: bool
@@ -108,16 +108,19 @@ class Taper1D:
         --------
         Create a linear taper from 100 to 1000mil
 
-        >>> from skrf import Frequency, RectangularWaveguide, Taper1D, mil, inch
+        >>> from skrf import Frequency
+        >>> from skrf.constants import inch, mil
+        >>> from skrf.media import RectangularWaveguide
+        >>> from skrf.taper import Taper1D
         >>> taper = Taper1D(med=RectangularWaveguide,
-                            param='a',
-                            start=100*mil,
-                            stop=1000*mil,
-                            length=1*inch,
-                            n_sections=20,
-                            f=lambda x: x,
-                            f_is_normed=True,
-                            med_kw={'frequency':Frequency(75,110,101,'ghz')})
+        ...                 param='a',
+        ...                 start=100*mil,
+        ...                 stop=1000*mil,
+        ...                 length=1*inch,
+        ...                 n_sections=20,
+        ...                 f=lambda x: x,
+        ...                 f_is_normed=True,
+        ...                 med_kw={'frequency':Frequency(75,110,101,'ghz')})
         """
         if f_kw is None:
             f_kw = {}

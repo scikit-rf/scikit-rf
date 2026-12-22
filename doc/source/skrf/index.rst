@@ -1,14 +1,15 @@
 .. _api:
 
 
-API
-=========
+``skrf``
+========
 
 .. toctree::
     :maxdepth: 1
 
 
     network
+    parameters
     frequency
     networkSet
     plotting

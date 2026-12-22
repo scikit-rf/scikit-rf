@@ -201,25 +201,23 @@ class Touchstone:
         --------
         From filename
 
-        >>> t = rf.Touchstone('network.s2p')
+        >>> t = rf.io.Touchstone('network.s2p')
 
         File encoding can be specified to help parsing the special characters:
 
-        >>> t = rf.Touchstone('network.s2p', encoding='ISO-8859-1')
+        >>> t = rf.io.Touchstone('network.s2p', encoding='ISO-8859-1')
 
         From file-object
 
-        >>> file = open('network.s2p')
-        >>> t = rf.Touchstone(file)
+        >>> with open('network.s2p') as file:
+        ...     t = rf.io.Touchstone(file)
 
         From a io.StringIO object
 
-        >>> link = 'https://raw.githubusercontent.com/scikit-rf/scikit-rf/master/examples/
-            basic_touchstone_plotting/horn antenna.s1p'
-        >>> r = requests.get(link)
-        >>> stringio = io.StringIO(r.text)
+        >>> import io
+        >>> stringio = io.StringIO('# GHz S RI R 50\\n1 0.5 0\\n2 0.4 0')
         >>> stringio.name = 'horn.s1p'  # must be provided for the Touchstone parser
-        >>> horn = rf.Touchstone(stringio)
+        >>> horn = rf.io.Touchstone(stringio)
 
         """
         ## file format version.
@@ -504,6 +502,7 @@ class Touchstone:
             "[end]": lambda x: None,
         }
 
+        pending_noise: list[float] | None = None
         while True:
             line = fid.readline()
             if not line:
@@ -531,14 +530,31 @@ class Touchstone:
                 if not values:
                     continue
 
+                if pending_noise is not None:
+                    # A second five-field row cannot complete a two-port network record:
+                    # only four network values would still be missing.
+                    if len(values) == 5:
+                        state.parse_noise = True
+                        state.noise.append(pending_noise)
+                    else:
+                        # A repeated network frequency can also start a split record.
+                        state.f.append(pending_noise[0])
+                        state.s.extend(pending_noise[1:])
+                    pending_noise = None
+
                 if (
-                    state.f
+                    state.parse_network
+                    and state.f
                     and len(state.s) % state.numbers_per_line == 0
-                    and values[0] < state.f[-1]
                     and state.rank == 2
                     and self.version == "1.0"
                 ):
-                    state.parse_noise = True
+                    if values[0] < state.f[-1]:
+                        state.parse_noise = True
+                    elif values[0] == state.f[-1] and len(values) == 5:
+                        # A five-field noise row can start at the last network frequency.
+                        pending_noise = values
+                        continue
 
                 if state.parse_network:
                     if len(state.s) % state.numbers_per_line == 0:
@@ -547,6 +563,10 @@ class Touchstone:
 
                 elif state.parse_noise:
                     state.noise.append(values)
+
+        if pending_noise is not None:
+            state.parse_noise = True
+            state.noise.append(pending_noise)
 
         # To prevent that port names are not correctly parsed
         if not state.port_names or len(state.port_names) != state.rank:
@@ -663,7 +683,17 @@ class Touchstone:
 
         if self.parameter in ["g", "h", "y", "z"]:
             if self.version == "1.0":
-                self.s = self.s * self.z0[:,:, None]
+                # Touchstone 1.x stores Z, Y, H, G normalized to R:
+                # z = Z/R, y = Y*R, h11 = H11/R, h22 = H22*R, g11 = G11*R, g22 = G22/R
+                r = self.z0[:, :, None]
+                if self.parameter == "z":
+                    self.s = self.s * r
+                elif self.parameter == "y":
+                    self.s = self.s / r
+                else:
+                    sign = 1 if self.parameter == "h" else -1
+                    self.s[:, 0, 0] *= r[:, 0, 0] ** sign
+                    self.s[:, 1, 1] /= r[:, 1, 0] ** sign
 
             func_name = f"{self.parameter}2s"
             from .. import network
@@ -829,7 +859,8 @@ class Touchstone:
 
         Examples
         --------
-        >>> f, a = self.sgetparameter_arrays()
+        >>> t = rf.io.Touchstone('network.s2p')
+        >>> f, a = t.get_sparameter_arrays()
         >>> s11 = a[:, 0, 0]
 
         """
@@ -885,7 +916,7 @@ def hfss_touchstone_2_gamma_z0(filename: str) -> tuple[np.ndarray, np.ndarray, n
 
     Examples
     --------
-    >>> f,gamm,z0 = rf.hfss_touchstone_2_gamma_z0('line.s2p')
+    >>> f,gamm,z0 = rf.io.hfss_touchstone_2_gamma_z0('hfss_twoport.s2p')
     """
     ntwk = Network(filename)
 
@@ -909,7 +940,7 @@ def hfss_touchstone_2_media(filename: str) -> list[DefinedGammaZ0]:
 
     Examples
     --------
-    >>> port1_media, port2_media = rf.hfss_touchstone_2_media('line.s2p')
+    >>> port1_media, port2_media = rf.io.hfss_touchstone_2_media('hfss_twoport.s2p')
 
     See Also
     --------
@@ -947,7 +978,7 @@ def hfss_touchstone_2_network(filename: str) -> Network:
 
     Examples
     --------
-    >>> my_network = rf.hfss_touchstone_2_network('DUT.s2p')
+    >>> my_network = rf.io.hfss_touchstone_2_network('DUT.s2p')
 
     See Also
     --------
@@ -963,7 +994,7 @@ def read_zipped_touchstones(
     encoding: str | None = None,
 ) -> dict[str, Network]:
     """
-    similar to skrf.io.read_all_networks, which works for directories but only for Touchstones in ziparchives.
+    similar to skrf.io.general.read_all_networks, which works for directories but only for Touchstones in ziparchives.
 
     Parameters
     ----------
