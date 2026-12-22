@@ -135,6 +135,25 @@ class MdifTestCase(unittest.TestCase):
         finally:
             os.unlink(path)
 
+    def test_write_and_read_back_multiport(self):
+        """The header of networks with more than two ports is written over several lines."""
+        rng = np.random.default_rng(0)
+        freq = rf.Frequency(1, 2, 3, "GHz")
+        with tempfile.TemporaryDirectory() as tempdir:
+            path = os.path.join(tempdir, "multiport.mdf")
+            for nports in (1, 2, 3, 4, 5, 8, 9, 10):
+                for form in ("ri", "ma", "db"):
+                    with self.subTest(nports=nports, form=form):
+                        s = rng.uniform(-1, 1, (2, 3, nports, nports, 2)) @ [1, 1j]
+                        ns = NetworkSet([rf.Network(frequency=freq, s=s[i], z0=75, name=f"n{i}") for i in range(2)])
+                        ns.write_mdif(path, form=form)
+                        restored = NetworkSet.from_mdif(path)
+                        self.assertEqual(len(restored), 2)
+                        for original, actual in zip(ns, restored):
+                            np.testing.assert_allclose(actual.f, original.f)
+                            np.testing.assert_allclose(actual.s, original.s)
+                            np.testing.assert_allclose(actual.z0, original.z0)
+
     def test_read_and_write_back_noise(self):
         net = rf.Network("skrf/io/tests/ts/ex_18.s2p")
         nset1 = NetworkSet([net.copy() for _i in range(4)])
