@@ -1530,6 +1530,10 @@ class Network:
         It is defined such that the inverse of the s-matrix cascaded with itself
         is a unity scattering transfer parameter (T) matrix.
 
+        Power waves are converted to pseudo waves for the inversion, because
+        power waves are not continuous across a junction if the port impedance
+        is complex.
+
         Returns
         -------
         inv : a :class:`Network` object
@@ -1542,11 +1546,14 @@ class Network:
         if self.number_of_ports < 2:
             raise (TypeError('One-Port Networks don\'t have inverses'))
         out = self.copy()
-        out.s = inv(self.s)
+        power = self.s_def == 'power'
+        out.s = inv(s2s(self.s, self.z0, 'pseudo', 'power') if power else self.s)
         # flip the port impedances, nports is even guaranteed by inv() method
         port_pairs: int = self.nports // 2
         out.z0[:, :port_pairs] = self.z0[:, port_pairs:]
         out.z0[:, port_pairs:] = self.z0[:, :port_pairs]
+        if power:
+            out.s = s2s(out.s, out.z0, 'power', 'pseudo')
         # flip the port names the same way
         if self.port_names is not None:
             port_names = self.port_names.copy()
@@ -8896,7 +8903,8 @@ def inv(s: np.ndarray) -> np.ndarray:
     Parameters
     ----------
     s : :class:`numpy.ndarray` (shape fx2nx2n)
-            scattering parameter matrix.
+            scattering parameter matrix. If the port impedances are complex,
+            it must be defined with pseudo waves or traveling waves.
 
     Returns
     -------
