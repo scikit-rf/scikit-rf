@@ -54,6 +54,20 @@ class CitiTestCase(unittest.TestCase):
         self.assertEqual(self.twoport_example1.params, ['Cm'])
         self.assertEqual(self.fourport_example1.params, ['Cm'])
 
+    def test_values_2params(self):
+        """ Test if each Network gets the params of its own data in a 2-parameter sweep """
+        for example in [self.twoport_example3, self.twoport_example4]:
+            ns = example.to_networkset()
+            self.assertEqual(len(ns), 24)
+            self.assertEqual(set(ns.coords['Cm']), {7e-16, 8e-16, 9e-16, 1e-15})
+            self.assertEqual(set(ns.coords['R1']), {10, 10.4, 10.8, 11.2, 11.6, 12})
+            # the circuit is a T: R1 in the series arms and Cm between the ports
+            for ntwk in ns:
+                r1 = (ntwk.z[:, 0, 0] - ntwk.z[:, 0, 1]).real
+                cm = (-1 / ntwk.y[:, 1, 0]).imag
+                np.testing.assert_allclose(r1, ntwk.params['R1'], rtol=1e-4)
+                np.testing.assert_allclose(-1 / (ntwk.frequency.w * cm), ntwk.params['Cm'], rtol=1e-4)
+
     def test_only_freq_in_var(self):
         """ File without any VAR except for freq should return non empty NetworkSet. """
         file = self.test_dir + 'test_2p_only_freq_VAR.cti'

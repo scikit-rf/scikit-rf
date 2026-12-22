@@ -251,8 +251,9 @@ class Citi:
 
         # create a 2D array of all parameters sets
         if self.params:
-            params_sets = np.array(np.meshgrid(*[self._params[name]['values']
-                                           for name in self.params])).reshape(-1,len(self.params))
+            # the first parameter varies the slowest
+            params_sets = np.stack(np.meshgrid(*[self._params[name]['values'] for name in self.params],
+                                               indexing='ij'), axis=-1).reshape(-1, len(self.params))
         else:
             params_sets = []
 
