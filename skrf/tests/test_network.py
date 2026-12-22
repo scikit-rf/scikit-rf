@@ -3636,6 +3636,14 @@ class TestComputedParametersReadOnly:
         setattr(ntwk, param, new)
         np.testing.assert_allclose(getattr(ntwk, param), new)
 
+    @pytest.mark.parametrize("param", ["z", "y", "a", "g", "h", "t"])
+    def test_augmented_assignment_raises(self, param):
+        ntwk = rf.data.ring_slot.copy()
+        s = ntwk.s.copy()
+        with pytest.raises(ValueError, match="read-only"):
+            exec(f"ntwk.{param} *= 2", {"ntwk": ntwk})
+        np.testing.assert_array_equal(ntwk.s, s)
+
     def test_s_stays_writable(self):
         ntwk = rf.data.ring_slot.copy()
         for param in ["z", "y", "a", "g", "h", "t"]:
