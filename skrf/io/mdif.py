@@ -15,6 +15,7 @@ Mdif class and utilities
 """
 from __future__ import annotations
 
+import io
 from itertools import product
 from pathlib import Path
 from typing import TextIO
@@ -53,7 +54,7 @@ class Mdif:
 
     From file-object
 
-    >>> with open('network.mdf') as file:
+    >>> with open('network.mdf', encoding='utf-8') as file:
     ...     m = rf.io.Mdif(file)
 
     List of named parameters defined in the MDIF file
@@ -77,9 +78,23 @@ class Mdif:
         Parameters
         ----------
         file : str, Path, or file-object
-            mdif file to load
+            mdif file to load. A file given by its name is read as UTF-8,
+            or as ISO-8859-1 if it is not valid UTF-8. For other encodings,
+            pass a file-object.
         """
-        with get_fid(file) as fid:
+        if isinstance(file, str | Path):
+            # same encodings as Touchstone, independent of the locale
+            try:
+                file_contents = Path(file).read_text(encoding="utf-8-sig")
+            except UnicodeDecodeError:
+                file_contents = Path(file).read_text(encoding="ISO-8859-1")
+
+            fid = io.StringIO(file_contents)
+            fid.name = file
+        else:
+            fid = get_fid(file)
+
+        with fid:
             self.filename = fid.name
             self._comments = self._parse_comments(fid)
             self._params = []
@@ -432,7 +447,7 @@ class Mdif:
         ns : :class:`~skrf.networkSet.NetworkSet`
             NetworkSet to get the data from.
         filename : string
-            Output MDIF file name.
+            Output MDIF file name. The file is written in UTF-8.
         values : dictionary or None. Default is None.
             The keys of the dictionary are MDIF variables and its values are
             a list of the parameter values.
@@ -484,7 +499,7 @@ class Mdif:
         dict_types = dict({"int": "0", "double": "1", "string": "2"})
 
         # open output_file
-        with open(filename, "w") as mdif:
+        with open(filename, "w", encoding="utf-8") as mdif:
 
             # write comments
             for c in comments:

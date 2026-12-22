@@ -152,6 +152,30 @@ class MdifTestCase(unittest.TestCase):
             for n1, n2 in zip(nset1, nset4):
                 np.testing.assert_allclose(n1.noise, n2.noise)
 
+    def test_write_non_ascii(self):
+        freq = rf.Frequency(1, 2, 2, "GHz")
+        ns = NetworkSet([rf.Network(frequency=freq, s=[0, 0], name=name) for name in ("5 µm", "測定")])
+        with tempfile.TemporaryDirectory() as tempdir:
+            path = os.path.join(tempdir, "utf8.mdf")
+            ns.write_mdif(path, comments=["Länge in µm"])
+            with open(path, encoding="utf-8") as file:
+                self.assertIn("! Länge in µm\n", file.read())
+            mdif = Mdif(path)
+            self.assertEqual(mdif.comments[0], "Länge in µm")
+            self.assertEqual([n.params["name"] for n in mdif.networks], ["5 µm", "測定"])
+
+    def test_read_encodings(self):
+        content = "! Länge in µm\nVAR x = 1\nBEGIN ACDATA\n# GHz S RI R 50\n% F n11x n11y\n1 0 0\n2 0 0\nEND\n"
+        with tempfile.TemporaryDirectory() as tempdir:
+            for encoding in ("utf-8", "utf-8-sig", "ISO-8859-1"):
+                with self.subTest(encoding=encoding):
+                    path = os.path.join(tempdir, f"{encoding}.mdf")
+                    with open(path, "w", encoding=encoding) as file:
+                        file.write(content)
+                    mdif = Mdif(path)
+                    self.assertEqual(mdif.comments, ["Länge in µm"])
+                    self.assertEqual(mdif.params, ["x"])
+
     def test_write_mixed_noise(self):
         noisy = rf.Network(os.path.join(os.path.dirname(__file__), "ts", "ex_18.s2p"))
         quiet = rf.Network(frequency=noisy.frequency, s=noisy.s, name="quiet")
