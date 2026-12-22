@@ -119,7 +119,7 @@ class FreqValidator(Validator):
             try:
                 return int(arg)
             except ValueError as err:
-                raise ValidationError("Could not convert {arg} to an int") from err
+                raise ValidationError(f"Could not convert {arg} to an int") from err
 
     def validate_output(self, arg) -> int:
         try:
