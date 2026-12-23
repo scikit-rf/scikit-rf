@@ -114,7 +114,9 @@ class NetworkParameter(_NetworkArray):
     ``ntwk.g`` and ``ntwk.h`` return: a complex :class:`numpy.ndarray` of
     shape `fxnxn` that also knows its Network. ``ntwk.s`` is a view of the
     stored s-matrix, so ``ntwk.s[:, 0, 0] = 0`` changes the Network. The
-    other parameters are computed from it, so writing into them does not.
+    other parameters are computed from it and are read-only, so writing into
+    them raises a :class:`ValueError`. Assign a whole matrix instead, like
+    ``ntwk.z = new_z``.
 
     Its scalar components are attributes, each a :class:`Projection` that
     can plot itself: ``re``, ``im``, ``mag``, ``db``, ``db10``, ``rad``,

@@ -3615,3 +3615,74 @@ class NetworkTestCase(unittest.TestCase):
 
 suite = unittest.TestLoader().loadTestsFromTestCase(NetworkTestCase)
 unittest.TextTestRunner(verbosity=2).run(suite)
+
+
+class TestComputedParametersReadOnly:
+    """Computed parameters are recomputed from s on every read (#1485)."""
+
+    @pytest.mark.parametrize("param", ["z", "y", "a", "g", "h", "t"])
+    def test_in_place_write_raises(self, param):
+        ntwk = rf.data.ring_slot.copy()
+        arr = getattr(ntwk, param)
+        assert not arr.flags.writeable
+        with pytest.raises(ValueError, match="read-only"):
+            arr[:, 0, 0] = 0
+
+    @pytest.mark.parametrize("param", ["z", "y", "a", "g", "h", "t"])
+    def test_whole_matrix_assignment_still_works(self, param):
+        ntwk = rf.data.ring_slot.copy()
+        new = getattr(ntwk, param).copy()
+        new[:, 0, 0] *= 2
+        setattr(ntwk, param, new)
+        np.testing.assert_allclose(getattr(ntwk, param), new)
+
+    @pytest.mark.parametrize("param", ["z", "y", "a", "g", "h", "t"])
+    def test_augmented_assignment_raises(self, param):
+        ntwk = rf.data.ring_slot.copy()
+        s = ntwk.s.copy()
+        with pytest.raises(ValueError, match="read-only"):
+            exec(f"ntwk.{param} *= 2", {"ntwk": ntwk})
+        np.testing.assert_array_equal(ntwk.s, s)
+
+    def test_s_stays_writable(self):
+        ntwk = rf.data.ring_slot.copy()
+        for param in ["z", "y", "a", "g", "h", "t"]:
+            getattr(ntwk, param)
+        assert ntwk.s.flags.writeable
+        ntwk.s[:, 0, 0] = 0
+        np.testing.assert_allclose(ntwk.s[:, 0, 0], 0)
+
+    @pytest.mark.parametrize("param", ["s_traveling", "s_power", "s_pseudo"])
+    @pytest.mark.parametrize("z0", [50, 50 + 10j])
+    def test_s_definitions_read_only(self, param, z0):
+        # s2s returns the stored s itself when no conversion is needed (real
+        # z0, or the same s_def): the result must be read-only either way,
+        # without making s itself read-only
+        ntwk = rf.data.ring_slot.copy()
+        ntwk.renormalize(z0)
+        arr = getattr(ntwk, param)
+        assert not arr.flags.writeable
+        with pytest.raises(ValueError, match="read-only"):
+            arr[:, 0, 0] = 0
+        assert ntwk.s.flags.writeable
+        ntwk.s[:, 0, 0] = 0
+        np.testing.assert_allclose(ntwk.s[:, 0, 0], 0)
+
+    @pytest.mark.parametrize("param", ["s_traveling", "s_power", "s_pseudo"])
+    def test_s_definitions_whole_matrix_assignment(self, param):
+        ntwk = rf.data.ring_slot.copy()
+        ntwk.renormalize(50 + 10j)
+        new = getattr(ntwk, param).copy()
+        new[:, 0, 0] *= 0.5
+        setattr(ntwk, param, new)
+        np.testing.assert_allclose(getattr(ntwk, param), new)
+
+    @pytest.mark.parametrize("attr", ["s_invert", "s_re", "s_im", "s_db", "z_re", "z_mag", "y_deg"])
+    def test_other_computed_arrays_read_only(self, attr):
+        ntwk = rf.data.ring_slot.copy()
+        arr = getattr(ntwk, attr)
+        assert not arr.flags.writeable
+        with pytest.raises(ValueError, match="read-only"):
+            arr[:, 0, 0] = 0
+        # np.real/np.imag return views of s: s must stay writable
+        assert ntwk.s.flags.writeable

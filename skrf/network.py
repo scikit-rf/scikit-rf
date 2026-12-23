@@ -237,6 +237,18 @@ from .time import get_window, time_gate
 from .util import copy_doc, find_nearest_index, get_extn, get_fid, partial_with_docs
 
 
+def _read_only(param: np.ndarray) -> np.ndarray:
+    """Return a freshly computed network parameter as a read-only array.
+
+    Parameters such as ``z`` and ``y`` are recomputed from ``s`` on every read,
+    so writing into them in place would be silently lost. Making the array
+    read-only turns that mistake into an error. Assign a whole matrix instead,
+    for example ``ntwk.z = new_z``.
+    """
+    param.flags.writeable = False
+    return param
+
+
 def _normalize_touchstone_encoding(encoding: str) -> str:
     """Return a supported Python codec name for a Touchstone file."""
     try:
@@ -278,6 +290,27 @@ class Network:
     available. Scalar projections of the complex network parameters
     are accessible through properties as well. These also return
     :class:`numpy.ndarray`'s.
+
+    Only :attr:`s` is stored. :attr:`z`, :attr:`y`, :attr:`a`, :attr:`g`,
+    :attr:`h` and :attr:`t` are computed from :attr:`s` every time they are
+    read, so they are returned as read-only arrays: writing into one in place,
+    such as ``ntwk.z[:, 0, 0] = 0``, raises a :class:`ValueError` instead of
+    being silently lost. To change a network through one of these parameters,
+    assign a whole matrix, which updates :attr:`s`::
+
+        z = ntwk.z.copy()
+        z[:, 0, 0] = 0
+        ntwk.z = z
+
+    Augmented assignment is an in-place write as well, so ``ntwk.z *= 2`` raises
+    too. Write ``ntwk.z = ntwk.z * 2`` instead.
+
+    Use ``ntwk.z.copy()`` on its own when you only need an array you can modify.
+
+    The same holds for every other computed array: :attr:`s_traveling`,
+    :attr:`s_power`, :attr:`s_pseudo`, :attr:`s_invert`, and the component
+    properties such as ``s_db``, ``s_re`` or ``z_mag``. Only :attr:`s` itself
+    is writable in place.
 
     =====================  =============================================
     Property               Meaning
@@ -1042,7 +1075,9 @@ class Network:
 
     def attribute(self, prop_name: PrimaryPropertiesT, conversion: ComponentFuncT) -> np.ndarray:
         prop = getattr(self, prop_name)
-        return self.COMPONENT_FUNC_DICT[conversion](np.asarray(prop))
+        # computed, so read-only like z, y, ...; np.real and np.imag return
+        # views, so copy first rather than lock s itself through the view
+        return _read_only(np.array(self.COMPONENT_FUNC_DICT[conversion](np.asarray(prop))))
 
     # PRIMARY PROPERTIES
     @property
@@ -1102,6 +1137,19 @@ class Network:
         if self._port_names is not None and len(self._port_names) != self.nports:
             self._port_names = None
 
+    def _s_as(self, s_def: SdefT) -> np.ndarray:
+        """Return the s-parameters with the given definition, read-only.
+
+        :func:`s2s` returns the stored ``s`` itself when nothing needs
+        converting (same definition, or all-real ``z0``). Copy it then, so that
+        making the result read-only does not make :attr:`s` read-only too, and
+        so that whether an in-place write sticks no longer depends on ``z0``.
+        """
+        s = s2s(self._s, self.z0, s_def, self.s_def)
+        if np.may_share_memory(s, self._s):
+            s = s.copy()
+        return _read_only(s)
+
     @property
     def s_traveling(self) -> np.ndarray:
         """
@@ -1123,7 +1171,7 @@ class Network:
         ----------
         .. [#] http://en.wikipedia.org/wiki/Scattering_parameters
         """
-        return s2s(self._s, self.z0, 'traveling', self.s_def)
+        return self._s_as('traveling')
 
     @s_traveling.setter
     def s_traveling(self, s) -> np.ndarray:
@@ -1150,7 +1198,7 @@ class Network:
         ----------
         .. [#] http://en.wikipedia.org/wiki/Scattering_parameters
         """
-        return s2s(self._s, self.z0, 'power', self.s_def)
+        return self._s_as('power')
 
     @s_power.setter
     def s_power(self, s) -> np.ndarray:
@@ -1177,7 +1225,7 @@ class Network:
         ----------
         .. [#] http://en.wikipedia.org/wiki/Scattering_parameters
         """
-        return s2s(self._s, self.z0, 'pseudo', self.s_def)
+        return self._s_as('pseudo')
 
     @s_pseudo.setter
     def s_pseudo(self, s) -> np.ndarray:
@@ -1208,11 +1256,18 @@ class Network:
         a
         h
 
+        Notes
+        -----
+        The g-matrix is computed from :attr:`s` on every read and is
+        returned read-only. To change it, assign a whole matrix
+        (``ntwk.g = new_g``), or use ``ntwk.g.copy()`` to get an array
+        you can modify. See :class:`Network` for an example.
+
         References
         ----------
         .. [#] https://en.wikipedia.org/wiki/Two-port_network#Inverse_hybrid_parameters_(g-parameters)
         """
-        return NetworkParameter._attach(s2g(self._s, self.z0, s_def=self.s_def), self, 'g')
+        return NetworkParameter._attach(_read_only(s2g(self._s, self.z0, s_def=self.s_def)), self, 'g')
 
     @g.setter
     def g(self, value: np.ndarray) -> None:
@@ -1243,11 +1298,18 @@ class Network:
         a
         h
 
+        Notes
+        -----
+        The h-matrix is computed from :attr:`s` on every read and is
+        returned read-only. To change it, assign a whole matrix
+        (``ntwk.h = new_h``), or use ``ntwk.h.copy()`` to get an array
+        you can modify. See :class:`Network` for an example.
+
         References
         ----------
         .. [#] http://en.wikipedia.org/wiki/Two-port_network#Hybrid_parameters_(h-parameters)
         """
-        return NetworkParameter._attach(s2h(self._s, self.z0, s_def=self.s_def), self, 'h')
+        return NetworkParameter._attach(_read_only(s2h(self._s, self.z0, s_def=self.s_def)), self, 'h')
 
     @h.setter
     def h(self, value: np.ndarray) -> None:
@@ -1277,11 +1339,18 @@ class Network:
         t
         a
 
+        Notes
+        -----
+        The y-matrix is computed from :attr:`s` on every read and is
+        returned read-only. To change it, assign a whole matrix
+        (``ntwk.y = new_y``), or use ``ntwk.y.copy()`` to get an array
+        you can modify. See :class:`Network` for an example.
+
         References
         ----------
         .. [#] http://en.wikipedia.org/wiki/Admittance_parameters
         """
-        return NetworkParameter._attach(s2y(self._s, self.z0, s_def=self.s_def), self, 'y')
+        return NetworkParameter._attach(_read_only(s2y(self._s, self.z0, s_def=self.s_def)), self, 'y')
 
     @y.setter
     def y(self, value: np.ndarray) -> None:
@@ -1311,11 +1380,18 @@ class Network:
         t
         a
 
+        Notes
+        -----
+        The z-matrix is computed from :attr:`s` on every read and is
+        returned read-only. To change it, assign a whole matrix
+        (``ntwk.z = new_z``), or use ``ntwk.z.copy()`` to get an array
+        you can modify. See :class:`Network` for an example.
+
         References
         ----------
         .. [#] http://en.wikipedia.org/wiki/impedance_parameters
         """
-        return NetworkParameter._attach(s2z(self._s, self.z0, s_def=self.s_def), self, 'z')
+        return NetworkParameter._attach(_read_only(s2z(self._s, self.z0, s_def=self.s_def)), self, 'z')
 
     @z.setter
     def z(self, value: np.ndarray) -> None:
@@ -1348,11 +1424,18 @@ class Network:
         t
         a
 
+        Notes
+        -----
+        The t-matrix is computed from :attr:`s` on every read and is
+        returned read-only. To change it, assign a whole matrix
+        (``ntwk.t = new_t``), or use ``ntwk.t.copy()`` to get an array
+        you can modify. See :class:`Network` for an example.
+
         References
         -----------
         .. [#] http://en.wikipedia.org/wiki/Scattering_parameters#Scattering_transfer_parameters
         """
-        return NetworkParameter._attach(s2t(self._s), self, 't')
+        return NetworkParameter._attach(_read_only(s2t(self._s)), self, 't')
 
     @t.setter
     def t(self, value: np.ndarray) -> None:
@@ -1384,7 +1467,7 @@ class Network:
         t
         a
         """
-        return 1 / self.s
+        return _read_only(1 / self.s)
 
     @s_invert.setter
     def s_invert(self, value: np.ndarray) -> NoReturn:
@@ -1415,11 +1498,18 @@ class Network:
         a
         abcd
 
+        Notes
+        -----
+        The a-matrix is computed from :attr:`s` on every read and is
+        returned read-only. To change it, assign a whole matrix
+        (``ntwk.a = new_a``), or use ``ntwk.a.copy()`` to get an array
+        you can modify. See :class:`Network` for an example.
+
         References
         ----------
         .. [#] http://en.wikipedia.org/wiki/impedance_parameters
         """
-        return NetworkParameter._attach(s2a(self._s, self.z0, s_def=self.s_def), self, 'a')
+        return NetworkParameter._attach(_read_only(s2a(self._s, self.z0, s_def=self.s_def)), self, 'a')
 
     @a.setter
     def a(self, value: np.ndarray) -> None:
