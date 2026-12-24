@@ -2337,7 +2337,16 @@ class Network:
         ntwk = Network(s=self.s[key,:],
                        frequency=self.frequency[key].copy(),
                        z0=self.z0[key,:],
+                       s_def=self.s_def,
+                       comments=self.comments,
                        )
+        ntwk.port_modes = self.port_modes.copy()
+
+        if self.params is not None:
+            ntwk.params = self.params.copy()
+
+        # copy special attributes (such as _is_circuit_port) but skip methods
+        ntwk._ext_attrs = self._ext_attrs.copy()
 
         if isinstance(self.name, str):
             ntwk.name = self.name + '_subset'

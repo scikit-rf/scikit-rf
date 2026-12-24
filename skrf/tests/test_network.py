@@ -1449,12 +1449,11 @@ class NetworkTestCase(unittest.TestCase):
                 net = rf.Network(s=np.zeros((p,p)), f=1, z0=z0, s_def=s_def)
                 net.z = z
                 # Connect the last two complex ports together
-                rf.network.innerconnect(net, p - 2, 2)
-                nets.append(net)
+                nets.append(rf.network.innerconnect(net, p - 2, p - 1))
             for net in nets[1:]:
-                np.testing.assert_almost_equal(net.s, net[0].s)
-                self.assertTrue((net.z0 == net[0].z0).all())
-                self.assertTrue(net.s_def != net[0].s_def)
+                np.testing.assert_almost_equal(net.s, nets[0].s)
+                self.assertTrue((net.z0 == nets[0].z0).all())
+                self.assertTrue(net.s_def != nets[0].s_def)
 
     def test_innerconnect_preserves_s_def(self):
         """ Test that innerconnect() returns a Network with the same s_def as
@@ -2470,6 +2469,19 @@ class NetworkTestCase(unittest.TestCase):
         b = a['2-5ghz']
         tinyfloat = 1e-12
         self.assertTrue((abs(b.frequency.f - [2e9,4e9,5e9]) < tinyfloat).all())
+
+    def test_slicer_by_index_keeps_attributes(self):
+        a = rf.Network(f=[1, 2, 3], s=np.zeros((3, 4, 4)), z0=50 + 20j,
+                       s_def='traveling', comments='comment', params={'bias': 1.0})
+        a.se2gmm(2)
+
+        for key in (1, slice(1, 3)):
+            b = a[key]
+            self.assertEqual(b.s_def, 'traveling')
+            self.assertEqual(list(b.port_modes), ['D', 'D', 'C', 'C'])
+            self.assertEqual(b.comments, 'comment')
+            self.assertEqual(b.params, {'bias': 1.0})
+            np.testing.assert_allclose(b.z, a.z[key].reshape(-1, 4, 4))
 
     # Network classifiers
     def test_is_reciprocal(self):
