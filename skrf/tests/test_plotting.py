@@ -57,6 +57,14 @@ def test_plot_s_error(ntwk1_dc: rf.Network):
 def test_plot_s_smith(ntwk1_dc: rf.Network, ):
     ntwk1_dc.plot_s_smith()
 
+@pytest.mark.parametrize("method", ["plot_s_time_impulse", "plot_s_time_step", "plot_z_time_step"])
+def test_plot_time_zoom(ntwk1_dc: rf.Network, method: str):
+    fig, ax = mpl.pyplot.subplots(1, 1)
+    getattr(ntwk1_dc, method)(0, 0, ax=ax, t_span=(-1e-11, 1e-10))
+    x = ax.lines[0].get_xdata()
+    mpl.pyplot.close(fig)
+    np.testing.assert_allclose([x[0], x[-1]], [-0.01, 0.1])
+
 def test_z_time_impulse_step_z0(ntwk1_dc: rf.Network, ):
     se_diff = rf.network.concat_ports([ntwk1_dc, ntwk1_dc], port_order = 'second')
     mm_diff = se_diff.copy()

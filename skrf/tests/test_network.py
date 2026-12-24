@@ -495,6 +495,122 @@ class NetworkTestCase(unittest.TestCase):
         assert dut_dc.step_response()[1].ndim == 3
         assert dut_dc.step_response(squeeze=False)[1].ndim == 3
 
+    def test_time_zoom_matches_full_response(self):
+        """Zooming onto the time points of the full response returns the same values."""
+        dut_dc = self.ntwk1.extrapolate_to_dc()
+        for window in (None, "hamming", ("kaiser", 6)):
+            for npoints in (len(dut_dc), len(dut_dc) - 1):
+                netw = dut_dc[:npoints]
+                for bandpass in (False, True):
+                    with self.subTest(window=window, npoints=npoints, bandpass=bandpass):
+                        t, y = netw.impulse_response(window=window, bandpass=bandpass)
+                        part = slice(len(t) // 3, len(t) // 2 + 7)
+                        t_zoom, y_zoom = netw.impulse_response(
+                            window=window, bandpass=bandpass, t_span=(t[part][0], t[part][-1]), n=len(t[part]))
+                        np.testing.assert_allclose(t_zoom, t[part], rtol=0, atol=1e-9 * t[-1])
+                        np.testing.assert_allclose(y_zoom, y[part], rtol=0, atol=1e-12)
+                        self.assertEqual(np.iscomplexobj(y_zoom), bandpass)
+
+                with self.subTest(window=window, npoints=npoints, response="step"):
+                    t, y = netw.step_response(window=window)
+                    for part in (slice(None), slice(len(t) // 3, len(t) // 2 + 7)):
+                        t_zoom, y_zoom = netw.step_response(
+                            window=window, t_span=(t[part][0], t[part][-1]), n=len(t[part]))
+                        np.testing.assert_allclose(t_zoom, t[part], rtol=0, atol=1e-9 * t[-1])
+                        np.testing.assert_allclose(y_zoom, y[part], rtol=0, atol=1e-11)
+
+    def test_time_zoom_matches_padded_response(self):
+        """Between the points of the full response, zooming agrees with zero padding."""
+        netw = self.ntwk1.extrapolate_to_dc().s21
+        m, pad = len(netw), 9 * len(self.ntwk1)
+        for bandpass in (False, True):
+            with self.subTest(bandpass=bandpass):
+                t, y = netw.impulse_response(pad=pad, bandpass=bandpass)
+                # the inverse FFT divides by its length, which includes the padding
+                y = y * (len(t) / (m if bandpass else 2 * m - 1))
+                part = slice(len(t) // 2 - 20, len(t) // 2 + 200)
+                _, y_zoom = netw.impulse_response(
+                    bandpass=bandpass, t_span=(t[part][0], t[part][-1]), n=len(t[part]))
+                np.testing.assert_allclose(y_zoom, y[part], rtol=0, atol=1e-12)
+
+    def test_time_zoom_metas(self):
+        """Test zoomed responses against data generated with METAS VNA Tools."""
+        path = Path(self.test_dir) / "metas_tdr"
+        for fname in ["short_10ps_dc_50g", "short_10ps_dc_40g"]:
+            netw = rf.Network(path / f"{fname}.s1p")
+            for kind, func in (("impulse", netw.impulse_response), ("step", netw.step_response)):
+                with self.subTest(fname=fname, kind=kind):
+                    ref = np.loadtxt(path / f"{fname}_low_pass_{kind}.csv", skiprows=1, delimiter=";")
+                    ref = ref[len(ref) // 2 - 10:len(ref) // 2 + 30]
+                    t, y = func(window="boxcar", t_span=(ref[0, 0] * 1e-12, ref[-1, 0] * 1e-12), n=len(ref))
+                    np.testing.assert_allclose(y, ref[:, 1], rtol=0, atol=1e-4)
+
+    def test_time_zoom_finds_delay(self):
+        """A delay between two points of the full response is found by zooming."""
+        freq = rf.Frequency(0, 10, 101, unit="GHz")
+        delay = 1.22e-9
+        gamma = 0.5
+        netw = rf.Network(frequency=freq, s=gamma * np.exp(-2j * np.pi * freq.f * delay), z0=50)
+
+        t, y = netw.impulse_response(window=None)
+        assert abs(t[np.argmax(y)] - delay) > 20e-12
+
+        t, y = netw.impulse_response(window=None, t_span=(1.2e-9, 1.3e-9), n=1001)
+        assert len(t) == 1001
+        np.testing.assert_allclose(t[np.argmax(y)], delay, rtol=0, atol=0.06e-12)
+        np.testing.assert_allclose(y.max(), gamma, rtol=1e-6)
+
+        # the step response rises to gamma, and is half way up at the delay
+        t, y = netw.step_response(t_span=(0.5e-9, 2e-9), n=1501)
+        np.testing.assert_allclose([y[0], y[-1]], [0, gamma], rtol=0, atol=5e-3)
+        np.testing.assert_allclose(np.interp(gamma / 2, y, t), delay, rtol=0, atol=2e-12)
+
+    def test_time_zoom_shape(self):
+        dut_dc = self.ntwk1.extrapolate_to_dc()
+        kwargs = {"t_span": (0, 1e-10), "n": 50}
+        for name in ("impulse_response", "step_response"):
+            with self.subTest(name=name):
+                t, y = getattr(dut_dc, name)(**kwargs)
+                assert t.shape == (50,)
+                assert y.shape == (50, 2, 2)
+                assert getattr(dut_dc.s11, name)(**kwargs)[1].shape == (50,)
+                assert getattr(dut_dc.s11, name)(squeeze=False, **kwargs)[1].shape == (50, 1, 1)
+
+                for i, j in dut_dc.port_tuples:
+                    _, y_oneport = getattr(getattr(dut_dc, f"s{i + 1}{j + 1}"), name)(**kwargs)
+                    np.testing.assert_allclose(y[:, i, j], y_oneport, rtol=0, atol=1e-12)
+
+                # without n, there are as many points as in the full response
+                assert len(getattr(dut_dc, name)(t_span=(0, 1e-10))[0]) == len(getattr(dut_dc, name)()[0])
+
+    def test_time_zoom_invalid_arguments(self):
+        dut_dc = self.ntwk1.extrapolate_to_dc().s11
+        nonlinear = rf.Network(os.path.join(self.test_dir, 'ntwk_arbitrary_frequency.s2p')).s11
+        for name in ("impulse_response", "step_response"):
+            with self.subTest(name=name):
+                with self.assertRaisesRegex(ValueError, "pad"):
+                    getattr(dut_dc, name)(t_span=(0, 1e-9), pad=10)
+                for t_span in ((1e-9, 0), (0, 0), (0, np.nan)):
+                    with self.assertRaisesRegex(ValueError, "t_span"):
+                        getattr(dut_dc, name)(t_span=t_span)
+                with self.assertRaises(NotImplementedError):
+                    getattr(nonlinear, name)(t_span=(0, 1e-9))
+
+    def test_zoom_ifft(self):
+        """Compare zoom_ifft with the sum it stands for."""
+        rng = np.random.default_rng(0)
+        x = rng.normal(size=(40, 2, 3)) + 1j * rng.normal(size=(40, 2, 3))
+        step = 25e6
+        t_span, n = (-13e-9, 8e-9), 73
+        phase = np.exp(2j * np.pi * step * np.outer(np.linspace(*t_span, n), np.arange(len(x))))
+
+        y = rf.time.zoom_ifft(x, t_span, n, step)
+        np.testing.assert_allclose(y, np.einsum("ti,i...->t...", phase, x) / 40, rtol=0, atol=1e-13)
+
+        y = rf.time.zoom_ifft(x, t_span, n, step, onesided=True)
+        phase[:, 1:] *= 2
+        np.testing.assert_allclose(y, np.einsum("ti,i...->t...", phase, x).real / 79, rtol=0, atol=1e-13)
+
     def test_constructor_empty(self):
         rf.Network()
 

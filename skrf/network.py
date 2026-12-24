@@ -233,7 +233,7 @@ from .constants import (
 from .frequency import Frequency
 from .parameters import NetworkParameter
 from .plotting import axes_kwarg
-from .time import get_window, time_gate
+from .time import get_window, time_gate, zoom_ifft
 from .util import copy_doc, find_nearest_index, get_extn, get_fid, partial_with_docs
 
 
@@ -4609,6 +4609,22 @@ class Network:
         Xi_tilde: np.ndarray = np.einsum("...ij,...jk->...ik", np.einsum("...ij,...jk->...ik", P, Xi), QT)
         return Xi_tilde[:, :n, :n], Xi_tilde[:, :n, n:], Xi_tilde[:, n:, :n], Xi_tilde[:, n:, n:]
 
+    def _t_zoomed(self, t_span: tuple[float, float], *, pad: int, n: int | None, bandpass: bool) -> np.ndarray:
+        """Check the arguments of a zoomed time domain response and return its time vector."""
+        if self.frequency.sweep_type != 'lin':
+            raise NotImplementedError(
+                'Unable to transform non equidistant sampled points to time domain')
+        if pad != 0:
+            raise ValueError("pad can't be used together with t_span, use n to get more points")
+
+        start, stop = t_span
+        if not start < stop:
+            raise ValueError("t_span must be (start, stop) with start < stop")
+
+        if n is None:
+            n = len(self.frequency._t_padded(bandpass=bandpass))
+        return np.linspace(start, stop, n)
+
     def impulse_response(
         self,
         window: str = "hamming",
@@ -4616,6 +4632,7 @@ class Network:
         pad: int = 0,
         bandpass: bool | None = None,
         squeeze: bool = True,
+        t_span: tuple[float, float] | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Calculate time-domain impulse response of one-port.
 
@@ -4650,6 +4667,12 @@ class Network:
                 if a oneport gets transformed.
                 Has no effect when transforming a multiport.
                 (Default is True)
+        t_span : tuple of float or None
+                First and last time of the output in seconds, to zoom in on a part of the response.
+                `n` is then the number of points in this span, and `pad` can't be used.
+                Zooming gives more points, but doesn't separate reflections that are closer together
+                than the bandwidth allows. The response repeats every `1 / self.frequency.step` seconds.
+                If None, the whole period is returned. (Default is None)
 
         Returns
         -------
@@ -4662,11 +4685,22 @@ class Network:
         --------
             step_response
             extrapolate_to_dc
+            skrf.time.zoom_ifft
+
+        Examples
+        --------
+        Show 1001 points between -0.1 ns and 0.5 ns:
+
+        >>> ntwk = rf.Network('ntwk1.s2p').extrapolate_to_dc()
+        >>> t, y = ntwk.s11.impulse_response(t_span=(-0.1e-9, 0.5e-9), n=1001)
         """
         if bandpass is None:
             bandpass = self.f[0] != 0
 
-        t = self.frequency._t_padded(pad=pad, n=n, bandpass=bandpass)
+        if t_span is None:
+            t = self.frequency._t_padded(pad=pad, n=n, bandpass=bandpass)
+        else:
+            t = self._t_zoomed(t_span, pad=pad, n=n, bandpass=bandpass)
         n = len(t)
 
         if window is not None:
@@ -4674,7 +4708,9 @@ class Network:
         else:
             w = self
 
-        if bandpass:
+        if t_span is not None:
+            ir = zoom_ifft(w.s, t_span, n=n, step=self.frequency.step, onesided=not bandpass)
+        elif bandpass:
             ir = np.fft.fftshift(np.fft.ifft(w.s, axis=0, n=n), axes=0)
         else:
             ir = np.fft.fftshift(np.fft.irfft(w.s, axis=0, n=n), axes=0)
@@ -4685,7 +4721,12 @@ class Network:
         return t, ir
 
     def step_response(
-        self, window: str = "hamming", n: int | None = None, pad: int = 0, squeeze: bool = True
+        self,
+        window: str = "hamming",
+        n: int | None = None,
+        pad: int = 0,
+        squeeze: bool = True,
+        t_span: tuple[float, float] | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Calculate time-domain step response of one-port.
 
@@ -4715,6 +4756,12 @@ class Network:
                 if a oneport gets transformed.
                 Has no effect when transforming a multiport.
                 (Default is True)
+        t_span : tuple of float or None
+                First and last time of the output in seconds, to zoom in on a part of the response.
+                `n` is then the number of points in this span, and `pad` can't be used.
+                Zooming gives more points, but doesn't separate reflections that are closer together
+                than the bandwidth allows. Stay within half a period, `0.5 / self.frequency.step`, of zero.
+                If None, the whole period is returned. (Default is None)
 
         Returns
         -------
@@ -4745,6 +4792,26 @@ class Network:
                 "Frequency doesn't begin from 0. Step response will not be correct.",
                 RuntimeWarning, stacklevel=2
             )
+
+        if t_span is not None:
+            t = self._t_zoomed(t_span, pad=pad, n=n, bandpass=False)
+            w = self if window is None else self.windowed(window=window, normalize=False, center_to_dc=True)
+
+            # The step response is the trapezoidal sum of the N = 2m - 1 point impulse response, from its
+            # first sample at -(m - 1) on. For one frequency i that sum has a closed form,
+            #   sum(exp(j*theta*k)) = (exp(j*theta*k_stop) - exp(j*theta*k_start)) / (2j*tan(theta/2))
+            # with theta = 2*pi*i/N, so it can be evaluated at any time without summing up to it.
+            m = len(w)
+            n_period = 2 * m - 1
+            i = np.arange(1, m).reshape(-1, 1, 1)
+            s = np.zeros_like(w.s)
+            s[1:] = w.s[1:] / (2j * np.tan(np.pi * i / n_period))
+            at_start = 2 * np.sum(s[1:] * np.exp(-2j * np.pi * i * (m - 1) / n_period), axis=0).real / n_period
+
+            k = t.reshape(-1, 1, 1) * n_period * self.frequency.step
+            y = zoom_ifft(s, t_span, n=len(t), step=self.frequency.step, onesided=True) - at_start
+            y += w.s[0].real * (k + m - 1) / n_period
+            return t, y.squeeze() if squeeze else y
 
         t, y = self.impulse_response(window=window, n=n, pad=pad, bandpass=False, squeeze=squeeze)
         return t, scipy.integrate.cumulative_trapezoid(y, initial=0, axis=0)
@@ -5275,7 +5342,7 @@ class Network:
             xlabel = "Time (ns)"
 
             t_func_kwargs = {"squeeze": False}
-            for key in {"window", "n", "pad", "bandpass"} & kwargs.keys():
+            for key in {"window", "n", "pad", "bandpass", "t_span"} & kwargs.keys():
                 t_func_kwargs[key] = kwargs.pop(key)
 
             if conversion == "time_impulse":
