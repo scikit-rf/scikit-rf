@@ -360,6 +360,12 @@ class NetworkSetTestCase(unittest.TestCase):
         ntwk1 = rf.Network(frequency=f1, s=[[1]], params={"s": 1})
         ns2 = NetworkSet([ntwk0, ntwk1])
         self.assertTrue(np.all(ns2.interpolate_from_params("s", 0.3).s == 0.3))
+        # the lowest and highest parameter values are not out of bounds
+        self.assertTrue(np.all(ns2.interpolate_from_params("s", 0).s == 0))
+        self.assertTrue(np.all(ns2.interpolate_from_params("s", 1).s == 1))
+        # one Network is not enough to interpolate from
+        with self.assertRaises(ValueError):
+            NetworkSet([ntwk0]).interpolate_from_params("s", 0)
 
     def test_interpolate_from_params_duplicated_values(self):
         """Duplicated parameter values in interpolate_from_params (#999)"""

@@ -1439,7 +1439,7 @@ class NetworkSet:
         if param not in self.params:
             raise ValueError(f'Parameter {param} is not found in the NetworkSet params.')
         if isinstance(x, Number):
-            if not (min(self.coords[param]) < x < max(self.coords[param])):
+            if not (min(self.coords[param]) <= x <= max(self.coords[param])):
                 raise ValueError(f'Out of bound values: {x} is not inside {self.coords[param]}. Cannot interpolate.')
         else:
             raise ValueError('Cannot interpolate between string-based parameters.')
@@ -1491,6 +1491,9 @@ class NetworkSet:
                 f'{param}: aggregate them first (e.g. by averaging them) '
                 f'so that each value of {param} is associated with a '
                 f'single Network.')
+
+        if len(param_values) < 2:
+            raise ValueError(f'Cannot interpolate {param} from the single value {param_values}.')
 
         interp_ntwk = sub_ns.interpolate_from_network(param_values,
                                                       x, interp_kind)
