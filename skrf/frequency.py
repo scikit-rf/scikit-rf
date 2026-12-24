@@ -370,7 +370,10 @@ class Frequency:
         Returns:
             list[int]: The dropped indices
         """
-        invalid = np.diff(self.f, prepend=self.f[0]-1) <= 0
+        # Compare with the largest previous frequency, not only with the previous point.
+        # The value in front of the first point is below it, so the first point is always kept.
+        previous_max = np.maximum.accumulate(np.insert(self.f, 0, self.f[0] - 1))[:-1]
+        invalid = self.f <= previous_max
         self._f = self._f[~invalid]
         return list(np.flatnonzero(invalid))
 
