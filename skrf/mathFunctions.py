@@ -979,7 +979,8 @@ def psd2TimeDomain(f: np.ndarray, y: np.ndarray, windowType: str = 'hamming'):
     y : list of np.ndarray
         complex PSD array
     windowType: string
-        windowing function, defaults to 'hamming''
+        windowing function, defaults to 'hamming'. Any window name accepted
+        by :func:`scipy.signal.get_window`, or 'rect' for no windowing.
 
     Returns
     -------
@@ -993,9 +994,8 @@ def psd2TimeDomain(f: np.ndarray, y: np.ndarray, windowType: str = 'hamming'):
     So keep in mind units. Also, due to this, `f` must be increasing left to right.
     """
     # apply window function
-    # make sure windowType exists in scipy.signal
-    if callable(getattr(scipy.signal, windowType)) and (windowType != 'rect' ):
-        window = getattr(scipy.signal, windowType)(len(f))
+    if windowType != 'rect':
+        window = scipy.signal.get_window(windowType, len(f), fftbins=False)
         y = y * window
 
     #create other half of spectrum
@@ -1006,7 +1006,7 @@ def psd2TimeDomain(f: np.ndarray, y: np.ndarray, windowType: str = 'hamming'):
     df = abs(f[1]-f[0])
     T = 1./df
     timeVector = np.linspace(-T/2.,T/2,2*len(f)-1)
-    signalVector = np.fft.ifftshift(np.fft.ifft(np.fft.ifftshift(spectrum)))
+    signalVector = np.fft.fftshift(np.fft.ifft(np.fft.ifftshift(spectrum)))
 
     #the imaginary part of this signal should be from fft errors only,
     signalVector= np.real(signalVector)
