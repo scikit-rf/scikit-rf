@@ -931,7 +931,7 @@ def reflection_coefficient_2_propagation_constant(Gamma_in: NumberLike, Gamma_l:
     reflection coefficient and characteristic impedance of the medium.
 
     .. math::
-        \Gamma_{in} = \Gamma_l e^{-2 j \gamma \cdot d}
+        \Gamma_{in} = \Gamma_l e^{-2 \gamma \cdot d}
         \to \gamma = -\frac{1}{2 d} \ln \left ( \frac{ \Gamma_{in} }{ \Gamma_l } \right )
 
     Parameters
@@ -954,12 +954,15 @@ def reflection_coefficient_2_propagation_constant(Gamma_in: NumberLike, Gamma_l:
     represented by the positive imaginary part of gamma.
 
     """
+    Gamma_in = np.asarray(Gamma_in, dtype=complex)
+    Gamma_l = np.asarray(Gamma_l, dtype=complex)
+    d = np.asarray(d, dtype=float)
+
     gamma = -1/(2*d) * np.log(Gamma_in/Gamma_l)
     # the imaginary part of gamma (=beta) cannot be negative with the given
-    # definition of gamma. Thus one should take the first modulo positive value
-    gamma.imag = gamma.imag % (pi/d)
-
-    return gamma
+    # definition of gamma. Thus one should take the first modulo positive value.
+    # gamma is not modified in place, because it is a scalar for scalar inputs
+    return gamma.real + 1j * (gamma.imag % (pi/d))
 
 
 def Gamma0_2_swr(Gamma0: NumberLike):

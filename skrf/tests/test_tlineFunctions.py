@@ -53,6 +53,27 @@ class TestBasicTransmissionLine(unittest.TestCase):
         assert_almost_equal(real(gamma), real(expected_gamma), decimal=4)
         assert_almost_equal(imag(gamma), imag(expected_gamma), decimal=4)
 
+    def test_propagation_constant_from_scalar_and_list_reflection_coefficients(self):
+        """
+        Test that numbers and lists are accepted, not only arrays
+        """
+        expected_gamma = 0.1 + 20j
+        d = 0.05
+        Gamma_l = 0.5
+        Gamma_in = Gamma_l * np.exp(-2 * expected_gamma * d)
+
+        gamma = tlFuncs.reflection_coefficient_2_propagation_constant(Gamma_in, Gamma_l, d)
+        assert_almost_equal(gamma, expected_gamma)
+
+        gamma = tlFuncs.reflection_coefficient_2_propagation_constant(
+            [Gamma_in, Gamma_in], [Gamma_l, Gamma_l], d)
+        assert_almost_equal(gamma, [expected_gamma, expected_gamma])
+
+        # beta is folded into [0, pi/d)
+        Gamma_in = Gamma_l * np.exp(-2 * (0.1 - 20j) * d)
+        gamma = tlFuncs.reflection_coefficient_2_propagation_constant(Gamma_in, Gamma_l, d)
+        assert_almost_equal(gamma, 0.1 + 1j * (-20 % (pi / d)))
+
 
 class ElectricalLengthTests(unittest.TestCase):
     """
