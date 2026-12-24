@@ -6989,6 +6989,10 @@ def convert_skrfcoefs_2_pna(coefs, ports = (1,2)):
 
     pna_coefs = {}
 
+    if 'k' in coefs and 'forward load match' not in coefs:
+        # the PNA uses the 12-term model
+        coefs = convert_8term_2_12term(coefs)
+
     if len(coefs)==3:
         for k in coefs:
             coef_key = coefs_map[k] + '(%i,%i)'%(ports[0],ports[0])
@@ -7002,6 +7006,8 @@ def convert_skrfcoefs_2_pna(coefs, ports = (1,2)):
                          'reverse':ports[1]}
 
         for k in coefs:
+            if k in ('forward switch term', 'reverse switch term', 'k'):
+                continue # part of skrf's 12-term dictionary, unknown to the PNA
             fr = k.split(' ')[0] # remove 'forward|reverse-ness'
             eterm = coefs_map[k.lstrip(fr)[1:] ]
             # the source port has a different position for reflective
