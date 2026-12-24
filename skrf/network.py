@@ -3332,11 +3332,18 @@ class Network:
         # interpolate noise data too
         if self.noisy:
           f_noise = self.noise_freq.f
+          outside = np.any(f_new < f_noise[0]) or np.any(f_new > f_noise[-1])
+          # rational_interp, fill_value and bounds_error let the caller extrapolate
+          can_extrapolate = is_rational or "fill_value" in kwargs or "bounds_error" in kwargs
           if f_noise.size == 1 and np.array_equal(f_noise, f_new):
               # Keep the copied sample. Linear interpolation needs two points.
-              noise_new = result.noise
+              noise_new, noise_freq_new = result.noise, new_frequency
+          elif f_noise.size > 1 and outside and not can_extrapolate:
+              # Keep the noise data on its own frequencies, Network.n maps it onto the
+              # network ones.
+              noise_new, noise_freq_new = result.noise, result.noise_freq
           else:
-              noise_new = f_interp(f_noise, self.noise, axis=0, **kwargs)(f_new)
+              noise_new, noise_freq_new = f_interp(f_noise, self.noise, axis=0, **kwargs)(f_new), new_frequency
 
         if return_array:
             return x_new
@@ -3344,7 +3351,7 @@ class Network:
             result.__setattr__(basis, x_new)
             if self.noisy:
               result.noise = noise_new
-              result.noise_freq = new_frequency
+              result.noise_freq = noise_freq_new
         return result
 
     def interpolate_self(self, freq_or_n: Frequency | NumberLike, **kwargs) -> None:
