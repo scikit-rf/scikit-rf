@@ -2732,6 +2732,23 @@ class NetworkTestCase(unittest.TestCase):
         # same result as slicing with a string
         np.testing.assert_allclose(ntwk[3:5].nfmin_db, ntwk['2.5-3GHz'].nfmin_db)
 
+    def test_noise_frequency_dependent_z0(self):
+        freq = Frequency(1, 3, 3, 'GHz')
+        ntwk = rf.Network(frequency=freq, s=np.full((3, 2, 2), 0.1), z0=[50, 60 + 5j, 70 - 10j])
+        gamma_opt = 0.3 + 0.2j
+
+        # the noise frequencies can differ from the s-parameter ones
+        for noise_freq, s_def in ((freq, 'power'), (Frequency(1, 3, 5, 'GHz'), 'pseudo')):
+            ntwk.s_def = s_def
+            ntwk.set_noise_a(noise_freq, nfmin_db=1, gamma_opt=gamma_opt, rn=12)
+            np.testing.assert_allclose(ntwk.g_opt, gamma_opt)
+            np.testing.assert_allclose(ntwk.nfdb_gs(gamma_opt), 1)
+            np.testing.assert_allclose(ntwk.nfdb_gs(np.array([gamma_opt, 0]))[0], 1)
+
+            # every point of the circle has the requested noise figure
+            for i, gammas in enumerate(ntwk.nf_circle(nf=2, npoints=6).T):
+                np.testing.assert_allclose(ntwk.nfdb_gs(gammas)[:, i], 2)
+
     def test_noise_dc_extrapolation(self):
         ntwk = self.ntwk_noise
         ntwk = ntwk["0-1.5GHz"] # using only the first samples, as ntwk_noise has duplicate x value
