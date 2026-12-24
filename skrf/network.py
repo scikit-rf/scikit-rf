@@ -2340,7 +2340,9 @@ class Network:
                        s_def=self.s_def,
                        comments=self.comments,
                        )
-        ntwk.port_modes = self.port_modes.copy()
+        # port_modes can be empty after copy_from() and is a list after subnetwork()
+        if len(self.port_modes) == self.nports:
+            ntwk.port_modes = np.array(self.port_modes)
 
         if self.params is not None:
             ntwk.params = self.params.copy()

@@ -2483,6 +2483,17 @@ class NetworkTestCase(unittest.TestCase):
             self.assertEqual(b.params, {'bias': 1.0})
             np.testing.assert_allclose(b.z, a.z[key].reshape(-1, 4, 4))
 
+    def test_slicer_by_index_port_modes(self):
+        a = rf.Network(f=[1, 2, 3], s=np.zeros((3, 2, 2)), z0=50)
+        b = rf.Network()
+        b.copy_from(a)  # port_modes is empty
+        c = a.subnetwork([0, 1])  # port_modes is a list
+
+        for ntwk in (b, c):
+            port_modes = ntwk[0:2].port_modes
+            self.assertIsInstance(port_modes, np.ndarray)
+            self.assertEqual(list(port_modes), ['S', 'S'])
+
     # Network classifiers
     def test_is_reciprocal(self):
         a = rf.Network(f=[1],
