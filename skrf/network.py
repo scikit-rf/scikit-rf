@@ -715,6 +715,14 @@ class Network:
             # flip(de_embed(flip(de_embed(c.s, self.s)), b.s))
             return result
 
+    def __as_scalar_operand(self, other: NumberLike) -> np.ndarray:
+        """
+        Return a number, or an array with one matrix per frequency, to combine element-wise with the s-matrix.
+        """
+        other = np.asarray(other)
+
+        return other if other.ndim == 0 else other.reshape(-1, self.nports, self.nports)
+
     def __mul__(self, other:Network) -> Network:
         """
         Element-wise complex multiplication of s-matrix.
@@ -732,7 +740,7 @@ class Network:
             result.s = self.s * other.s
         else:
             # other may be an array or a number
-            result.s = self.s * np.asarray(other).reshape(-1, self.nports, self.nports)
+            result.s = self.s * self.__as_scalar_operand(other)
 
         return result
 
@@ -752,7 +760,7 @@ class Network:
             result.s = self.s * other.s
         else:
             # other may be an array or a number
-            result.s = self.s * np.asarray(other).reshape(-1, self.nports, self.nports)
+            result.s = self.s * self.__as_scalar_operand(other)
 
         return result
 
@@ -771,7 +779,7 @@ class Network:
             result.s = self.s + other.s
         else:
             # other may be an array or a number
-            result.s = self.s + np.asarray(other).reshape(-1, self.nports, self.nports)
+            result.s = self.s + self.__as_scalar_operand(other)
 
         return result
 
@@ -790,7 +798,7 @@ class Network:
             result.s = self.s + other.s
         else:
             # other may be an array or a number
-            result.s = self.s + np.asarray(other).reshape(-1, self.nports, self.nports)
+            result.s = self.s + self.__as_scalar_operand(other)
 
         return result
 
@@ -805,7 +813,7 @@ class Network:
             result.s = self.s - other.s
         else:
             # other may be an array or a number
-            result.s = self.s - np.asarray(other).reshape(-1, self.nports, self.nports)
+            result.s = self.s - self.__as_scalar_operand(other)
 
         return result
 
@@ -824,7 +832,7 @@ class Network:
             result.s = other.s - self.s
         else:
             # other may be an array or a number
-            result.s = np.asarray(other).reshape(-1, self.nports, self.nports) - self.s
+            result.s = self.__as_scalar_operand(other) - self.s
 
         return result
 
@@ -846,7 +854,7 @@ class Network:
             result.s = self.s / other.s
         else:
             # other may be an array or a number
-            result.s = self.s / np.asarray(other).reshape(-1, self.nports, self.nports)
+            result.s = self.s / self.__as_scalar_operand(other)
 
         return result
 
