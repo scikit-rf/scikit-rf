@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -76,6 +77,12 @@ class IOTestCase(unittest.TestCase):
             rf.io.write(os.path.join(tempdir, 'pickle.p'), rf.networkSet.NetworkSet([self.ntwk1, self.ntwk2]))
             rf.io.read(os.path.join(tempdir, 'pickle.p'))
         #self.assertEqual(rf.io.read(self.pickle_file), rf.networkSet.NetworkSet([self.ntwk1, self.ntwk2])
+
+    def test_readwrite_path(self):
+        with tempfile.TemporaryDirectory() as tempdir:
+            path = Path(tempdir) / 'ntwk'
+            self.ntwk1.write(path)
+            self.assertEqual(rf.io.read(path.with_suffix('.ntwk')), self.ntwk1)
 
     def test_readwrite_frequency(self):
         freq = rf.Frequency(1,10,10,'ghz')
