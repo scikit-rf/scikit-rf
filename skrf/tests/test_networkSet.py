@@ -108,6 +108,11 @@ class NetworkSetTestCase(unittest.TestCase):
         zip_filename2 = os.path.join(self.test_dir, "ntwk_pickle.zip")
         ntwk_set = NetworkSet.from_zip(zip_filename2)
 
+    def test_from_zip_name(self):
+        zip_filename = os.path.join(self.test_dir, 'ntwks.zip')
+        self.assertEqual(NetworkSet.from_zip(zip_filename, name='set').name, 'set')
+        self.assertEqual(NetworkSet.from_zip(zip_filename, True, 'set').name, 'set')
+
     def test_from_dir(self):
         """
         Test the `NetworkSet.from_dir()` constructor class method.

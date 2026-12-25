@@ -271,7 +271,7 @@ class NetworkSet:
             except Exception:
                 pass
 
-        return cls(ntwk_list)
+        return cls(ntwk_list, *args, **kwargs)
 
     @classmethod
     def from_dir(cls, dir: str | Path = '.', *args, **kwargs):
