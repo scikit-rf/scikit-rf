@@ -715,7 +715,7 @@ class Network:
             # flip(de_embed(flip(de_embed(c.s, self.s)), b.s))
             return result
 
-    def __as_scalar_operand(self, other: NumberLike) -> np.ndarray:
+    def __as_elementwise_operand(self, other: NumberLike) -> np.ndarray:
         """
         Return a number, or an array with one matrix per frequency, to combine element-wise with the s-matrix.
         """
@@ -740,7 +740,7 @@ class Network:
             result.s = self.s * other.s
         else:
             # other may be an array or a number
-            result.s = self.s * self.__as_scalar_operand(other)
+            result.s = self.s * self.__as_elementwise_operand(other)
 
         return result
 
@@ -760,7 +760,7 @@ class Network:
             result.s = self.s * other.s
         else:
             # other may be an array or a number
-            result.s = self.s * self.__as_scalar_operand(other)
+            result.s = self.s * self.__as_elementwise_operand(other)
 
         return result
 
@@ -779,7 +779,7 @@ class Network:
             result.s = self.s + other.s
         else:
             # other may be an array or a number
-            result.s = self.s + self.__as_scalar_operand(other)
+            result.s = self.s + self.__as_elementwise_operand(other)
 
         return result
 
@@ -798,7 +798,7 @@ class Network:
             result.s = self.s + other.s
         else:
             # other may be an array or a number
-            result.s = self.s + self.__as_scalar_operand(other)
+            result.s = self.s + self.__as_elementwise_operand(other)
 
         return result
 
@@ -813,7 +813,7 @@ class Network:
             result.s = self.s - other.s
         else:
             # other may be an array or a number
-            result.s = self.s - self.__as_scalar_operand(other)
+            result.s = self.s - self.__as_elementwise_operand(other)
 
         return result
 
@@ -832,7 +832,7 @@ class Network:
             result.s = other.s - self.s
         else:
             # other may be an array or a number
-            result.s = self.__as_scalar_operand(other) - self.s
+            result.s = self.__as_elementwise_operand(other) - self.s
 
         return result
 
@@ -854,7 +854,7 @@ class Network:
             result.s = self.s / other.s
         else:
             # other may be an array or a number
-            result.s = self.s / self.__as_scalar_operand(other)
+            result.s = self.s / self.__as_elementwise_operand(other)
 
         return result
 
