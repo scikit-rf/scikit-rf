@@ -1521,6 +1521,21 @@ class NetworkTestCase(unittest.TestCase):
         # Check that the two networks are the same
         self.assertTrue(np.allclose(ntwk_cnt.s, ntwk_par.s))
 
+    def test_parallelconnect_complex_z0(self):
+        """Ports in parallel share their voltage and their currents add, whatever the wave definition."""
+        freq = rf.Frequency(1, 2, 2, unit='GHz')
+
+        for s_def in rf.constants.S_DEFINITIONS:
+            ntwka, ntwkb = (rf.Network(frequency=freq, s=0.2 * rf.mathFunctions.rand_c(2, 2, 2, rng=self.rng),
+                                       z0=z0, s_def=s_def, name=name)
+                            for name, z0 in [('a', [30 + 10j, 60 - 20j]), ('b', [45 + 25j, 80 - 5j])])
+
+            result = parallelconnect([ntwka, ntwkb], [1, 0])
+
+            with self.subTest(s_def=s_def):
+                self.assertEqual(result.s_def, s_def)
+                np.testing.assert_allclose(result.z, connect(ntwka, 1, ntwkb, 0).z)
+
     def test_parallelconnect_open(self):
         # Create a network with 4 ports
         s = self.rng.random((1, 4, 4))
