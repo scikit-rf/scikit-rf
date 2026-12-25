@@ -6325,6 +6325,7 @@ def stitch(ntwkA: Network, ntwkB: Network, **kwargs) -> Network:
     """
 
     A, B = ntwkA, ntwkB
+    kwargs.setdefault('s_def', A.s_def)
     C = Network(
         frequency=Frequency.from_f(np.r_[A.f[:], B.f[:]], unit='hz'),
         s=np.r_[A.s, B.s],
@@ -6769,7 +6770,7 @@ def subnetwork(ntwk: Network, ports: Sequence[int | str], offby:int = 1) -> Netw
     # forging subnetwork name
     subntwk_name = (ntwk.name or 'p') + ''.join([str(index+offby) for index in ports])
     # create a dummy Network with same frequency and z0 from the original
-    subntwk = Network(frequency=ntwk.frequency, z0=ntwk.z0[:,ports], name=subntwk_name)
+    subntwk = Network(frequency=ntwk.frequency, z0=ntwk.z0[:,ports], name=subntwk_name, s_def=ntwk.s_def)
     # keep requested rows and columns of the s-matrix. ports can be not contiguous
     subntwk.s = ntwk.s[np.ix_(np.arange(ntwk.s.shape[0]), ports, ports)]
     # keep port_modes
@@ -6889,6 +6890,7 @@ def n_oneports_2_nport(ntwk_list: Sequence[Network], *args, **kwargs) -> Network
     z0 = np.concatenate(
         [ntwk_list[k].z0 for k in range(0, nports ** 2, nports + 1)], 1)
     frequency = ntwk_list[0].frequency
+    kwargs.setdefault('s_def', ntwk_list[0].s_def)
     return Network(s=s_out, z0=z0, frequency=frequency, **kwargs)
 
 
@@ -6939,6 +6941,7 @@ def n_twoports_2_nport(ntwk_list: Sequence[Network], nports: int,
         raise ValueError(msg)
 
     frequency = ntwk_list[0].frequency
+    kwargs.setdefault('s_def', ntwk_list[0].s_def)
     nport = Network(frequency=frequency,
                     s=np.zeros(shape=(frequency.npoints, nports, nports)),
                     **kwargs)
@@ -9368,6 +9371,7 @@ def twoport_to_nport(ntwk: Network, port1: int, port2: int, nports: int, **kwarg
     nport: N-port Network object
     """
     fpoints = len(ntwk.frequency)
+    kwargs.setdefault('s_def', ntwk.s_def)
     nport = Network(frequency=ntwk.frequency,
                     s=np.zeros(shape=(fpoints, nports, nports)),
                     name=ntwk.name,
