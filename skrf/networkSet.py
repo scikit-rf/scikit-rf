@@ -1354,7 +1354,7 @@ class NetworkSet:
 
         ntwk_list = []
         for k in self.ntwk_set:
-            match_list = [k.params[p] in (v if isinstance(v, Iterable) else [v])
+            match_list = [k.params[p] in (v if isinstance(v, Iterable) and not isinstance(v, str) else [v])
                           for (p, v) in indexers.items()]
             if all(match_list):
                 ntwk_list.append(k)

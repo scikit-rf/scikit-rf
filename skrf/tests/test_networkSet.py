@@ -342,6 +342,13 @@ class NetworkSetTestCase(unittest.TestCase):
         self.assertEqual(len(self.ns_params.sel({"a": 0, "X": [10, 20]})), 2)
         self.assertEqual(len(self.ns_params.sel({"a": [0, 1], "X": [10, 20]})), 4)
 
+    def test_sel_string_value(self):
+        """A string value matches whole parameter values, not substrings."""
+        ns = NetworkSet([rf.Network(f=[1], s=[0], z0=50, name=lot, params={"lot": lot})
+                         for lot in ["A1", "A", "A10"]])
+        self.assertEqual([n.name for n in ns.sel({"lot": "A10"})], ["A10"])
+        self.assertEqual([n.name for n in ns.sel({"lot": ["A", "A1"]})], ["A1", "A"])
+
     def test_interpolate_from_params(self):
         """Tests associated to the .interpolate_from_params method"""
         ## error handling
