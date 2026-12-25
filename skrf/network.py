@@ -3582,10 +3582,10 @@ class Network:
 
         if f_start > self.frequency.f_scaled.max():
             raise ValueError(f"`f_start` was {f_start}, which was larger than the largest frequency "
-                             "in this Network object, which was {self.frequency.f_scaled.max()}")
+                             f"in this Network object, which was {self.frequency.f_scaled.max()}")
         if f_stop < self.frequency.f_scaled.min():
             raise ValueError(f"`f_stop` was {f_stop}, which was smaller than the smallest frequency "
-                             "in this Network object, which was {self.frequency.f_scaled.min()}")
+                             f"in this Network object, which was {self.frequency.f_scaled.min()}")
 
         start_idx,stop_idx = 0,self.frequency.npoints-1 # start with entire frequency range selected
 
