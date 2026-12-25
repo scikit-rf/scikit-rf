@@ -148,6 +148,16 @@ class DefinedGammaZ0TestCase(unittest.TestCase):
         skrf_ntwk = self.dummy_media.thru(name = name)
         self.assertEqual(name, skrf_ntwk.name)
 
+    def test_group_velocity(self):
+        """
+        Without dispersion, the group velocity equals the real phase velocity.
+        """
+        freq = Frequency(75, 110, 101, unit='GHz')
+        media = DefinedGammaZ0(frequency=freq, gamma=1j*freq.w/2e8, z0=50)
+
+        assert_array_almost_equal(media.v_g/2e8, np.ones(len(freq)))
+        assert_array_almost_equal(media.to_meters(1, 'ns'), 0.2)
+
     def test_line(self):
         """
         Test the naming of the network. When circuit is used to connect a

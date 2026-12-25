@@ -388,7 +388,7 @@ class Media(ABC):
         dw = self.frequency.dw
         dk = gradient(self.gamma)
 
-        return dw/dk
+        return 1j*(dw/dk)
 
 
     def get_array_of(self, x):
@@ -962,7 +962,7 @@ class Media(ABC):
                 # they are specifying  a time unit so calculate
                 # the group velocity. (note this fails for media of
                 # too little points, as it uses gradient)
-                v_g = -self.v_g.imag.mean()
+                v_g = self.v_g.real.mean()
             else:
                 v_g = _const.c
             return to_meters(d=d,unit=unit, v_g=v_g)
