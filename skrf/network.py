@@ -2487,7 +2487,7 @@ class Network:
             # Strip the whitespace and split on any comments, we only need the data
             data_lines = [
                 l.strip().split('!')[0] for l in data.splitlines()
-                if not any([l.strip().startswith(prefix) for prefix in '#!'])
+                if l.strip() and not any([l.strip().startswith(prefix) for prefix in '#!'])
             ]
 
             # The first line should have a different number of entries than other lines.
