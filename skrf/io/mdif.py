@@ -89,12 +89,10 @@ class Mdif:
             except UnicodeDecodeError:
                 file_contents = Path(file).read_text(encoding="ISO-8859-1")
 
-            fid = io.StringIO(file_contents)
-            fid.name = file
-        else:
-            fid = get_fid(file)
+            filename, file = str(file), io.StringIO(file_contents)
+            file.name = filename
 
-        with fid:
+        with get_fid(file) as fid:
             self.filename = fid.name
             self._comments = self._parse_comments(fid)
             self._params = []

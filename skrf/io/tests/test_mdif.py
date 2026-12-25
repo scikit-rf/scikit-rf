@@ -1,6 +1,8 @@
 import os
 import tempfile
 import unittest
+from contextlib import contextmanager
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -39,6 +41,20 @@ class MdifTestCase(unittest.TestCase):
         # constructor from file-object
         file = open(self.test_dir + 'test_1p_gmdif.mdf')
         self.oneport_example1_from_fo = Mdif(file)
+
+    def test_filename_of_path(self):
+        """ Test that filename is a str if the file is given as Path """
+        path = Path(self.test_dir) / 'test_1p_gmdif.mdf'
+        self.assertEqual(Mdif(path).filename, str(path))
+
+    def test_file_of_context_manager(self):
+        """ Test an object that returns the file in a with statement, e.g. of fsspec """
+        @contextmanager
+        def open_file():
+            with open(self.test_dir + 'test_1p_gmdif.mdf') as file:
+                yield file
+
+        self.assertEqual(Mdif(open_file()).params, ['Cm'])
 
     def test_equal(self):
         """ Test the comparison between two Mdif objects """
