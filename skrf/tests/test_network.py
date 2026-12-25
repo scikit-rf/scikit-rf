@@ -3543,6 +3543,17 @@ class NetworkTestCase(unittest.TestCase):
             error_skrf_dB = 20*np.log10(ntwkA.s_error(ntwkB,error_function=skrf_error_fcn))
             np.testing.assert_almost_equal(error_awr_dB,error_skrf_dB,decimal=3)
 
+    def test_network_from_string_blank_lines(self):
+        data = "\n! comment\n\n# GHz S RI R 50\n1 1 0 2 0 3 0 4 0\n\n2 1 0 2 0 3 0 4 0\n"
+        ntwk = rf.Network.from_string(data)
+        np.testing.assert_allclose(ntwk.f, [1e9, 2e9])
+        # two-port Touchstone data is ordered S11, S21, S12, S22
+        np.testing.assert_allclose(ntwk.s, [[[1, 3], [2, 4]]] * 2)
+
+        ntwk = rf.Network.from_string("\n# GHz S RI R 50\n1 0.1 0\n2 0.2 0\n3 0.3 0\n")
+        np.testing.assert_allclose(ntwk.f, [1e9, 2e9, 3e9])
+        np.testing.assert_allclose(ntwk.s, [[[0.1]], [[0.2]], [[0.3]]])
+
     def test_network_from_string(self):
 
         # Test every touchstone filetype
