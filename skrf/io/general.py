@@ -151,12 +151,12 @@ def read(file, *args, **kwargs):
         # if fid is seekable then reset to beginning of file
         fid.seek(0)
 
-        if isinstance(file, str):
+        if isinstance(file, str | Path):
             # we created the fid so close it
             fid.close()
         raise
 
-    if isinstance(file, str):
+    if isinstance(file, str | Path):
         # we created the fid so close it
         fid.close()
 
@@ -179,8 +179,8 @@ def write(file, obj, overwrite = True):
     file : file, Path, or string
         File or filename to which the data is saved.  If file is a
         file-object, then the filename is unchanged.  If file is a
-        string, an appropriate extension will be appended to the file
-        name if it does not already have an extension.
+        string or Path, an appropriate extension will be appended to the
+        file name if it does not already have an extension.
 
     obj : an object, or list/dict of objects
         object or list/dict of objects to write to disk
@@ -190,7 +190,7 @@ def write(file, obj, overwrite = True):
 
 
     .. note::
-        If `file` is a string, but doesn't contain a suffix, one is chosen
+        If `file` is a string or Path, but doesn't contain a suffix, one is chosen
         automatically. Here are the extensions:
 
 
@@ -235,7 +235,8 @@ def write(file, obj, overwrite = True):
 
 
     """
-    if isinstance(file, str):
+    if isinstance(file, str | Path):
+        file = os.fspath(file)
         extn = get_extn(file)
         if extn is None:
             # if there is not extension add one
