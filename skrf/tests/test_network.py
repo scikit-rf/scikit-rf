@@ -2871,6 +2871,30 @@ class NetworkTestCase(unittest.TestCase):
         np.testing.assert_allclose(result.nfmin_db, [3.3])
         self.assertFalse(np.shares_memory(result.noise, network.noise))
 
+    def test_interpolate_beyond_noise_frequencies(self):
+        ntwk = rf.Network(frequency=rf.Frequency(1, 6, 6, 'GHz'), s=np.full((6, 2, 2), 0.1))
+        ntwk.set_noise_a(rf.Frequency(2, 5, 4, 'GHz'), nfmin_db=np.array([1, 2, 3, 4]), gamma_opt=0.3, rn=10)
+
+        for result in (ntwk['1-6GHz'], ntwk.interpolate(11)):
+            # the noise data is kept, Network.n fills the frequencies it does not cover
+            np.testing.assert_allclose(result.noise_freq.f, ntwk.noise_freq.f)
+            np.testing.assert_allclose(result.noise, ntwk.noise)
+            np.testing.assert_array_equal(np.isnan(result.n[:, 0, 0]), (result.f < 2e9) | (result.f > 5e9))
+
+        # as for noise covering all frequencies, a zero noise sample is added at DC
+        result = ntwk.extrapolate_to_dc()
+        np.testing.assert_allclose(result.noise_freq.f, [0, 2e9, 3e9, 4e9, 5e9])
+        np.testing.assert_allclose(result.noise[1:], ntwk.noise)
+
+        # the caller can still ask for the noise data to be extrapolated
+        result = ntwk.interpolate(11, fill_value='extrapolate')
+        np.testing.assert_allclose(result.noise_freq.f, result.f)
+        self.assertFalse(np.isnan(result.noise).any())
+
+        # resample() is the in-place variant
+        ntwk.resample(11)
+        np.testing.assert_allclose(ntwk.noise_freq.f, [2e9, 3e9, 4e9, 5e9])
+
     def test_noise_interpolation(self):
 
         # Get a handle for the test network. Note that the s-parameter frequency range is beyond that of the NF data
