@@ -2819,10 +2819,21 @@ class Network:
 
         pdata = ntwk.s
         if parameter != "S":
-            if is_version_2:
-                pdata = getattr(ntwk, parameter.lower())
-            else:
-                pdata = globals()[f"s2{parameter.lower()}"](pdata, 1)
+            pdata = getattr(ntwk, parameter.lower())
+            if not is_version_2:
+                # Touchstone 1.x data are normalized to the port impedances, as `Touchstone` expects:
+                # z = Z/R, y = Y*R, h11 = H11/R, h22 = H22*R, g11 = G11*R, g22 = G22/R
+                r = ntwk.z0[:, :, None]
+                if parameter == "Z":
+                    pdata = pdata / r
+                elif parameter == "Y":
+                    pdata = pdata * r
+                else:
+                    sign = 1 if parameter == "H" else -1
+                    norm = np.ones_like(pdata)
+                    norm[:, 0, 0] = r[:, 0, 0] ** -sign
+                    norm[:, 1, 1] = r[:, 1, 0] ** sign
+                    pdata = pdata * norm
 
         if get_extn(filename) is None:
             if isinstance(filename, Path):

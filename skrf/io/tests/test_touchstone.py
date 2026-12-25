@@ -7,7 +7,8 @@ from zipfile import ZipFile
 import numpy as np
 import pytest
 
-from skrf import Network
+from skrf import Frequency, Network
+from skrf.constants import S_DEFINITIONS
 from skrf.io.touchstone import Touchstone, hfss_touchstone_2_media, read_zipped_touchstones
 
 
@@ -309,6 +310,20 @@ class TouchstoneTestCase(unittest.TestCase):
             values = " ".join(f"{v:.15g} 0" for v in data.T.ravel())  # 2-port v1 order: 11 21 12 22
             ntwk = Network.from_string(f"# GHz {param} RI R {r}\n1 {values}\n", name="x.s2p")
             np.testing.assert_allclose(ntwk.z[0], z, err_msg=param)
+
+    def test_v1_parameters_with_port_impedances(self):
+        """Z/Y/H/G data written with `write_z0` are normalized to the impedance of each port."""
+        freq = Frequency(1, 2, 2, "GHz")
+        s = np.array([[0.1, 0.2j], [0.3, 0.4]]) * np.ones((2, 1, 1))
+        for z0 in ([[50, 75], [50, 75]], 40 + 10j, [[50, 60 - 5j], [70 + 5j, 80]]):
+            for s_def in S_DEFINITIONS:
+                ntwk = Network(frequency=freq, s=s, z0=z0, s_def=s_def, name="x")
+                for param in "SZYHG":
+                    text = ntwk.write_touchstone(return_string=True, parameter=param, write_z0=True)
+                    back = Network.from_string(text, name="x.s2p")
+                    msg = f"{param} {s_def} {z0}"
+                    np.testing.assert_allclose(back.z0, ntwk.z0, err_msg=msg)
+                    np.testing.assert_allclose(back.s, ntwk.s, err_msg=msg)
 
     def test_read_zipped_touchstones(self):
         file = ZipFile(os.path.join(self.test_dir, "ntwk_zip.zip"))
