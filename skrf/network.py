@@ -1038,6 +1038,12 @@ class Network:
         # unpickling an old Network would leave it shadowed and lost
         if 'port_names' in state:
             state['_port_names'] = state.pop('port_names')
+        # the same for port_modes, which did not exist before 1.0
+        if 'port_modes' in state:
+            state['_port_modes'] = state.pop('port_modes')
+        state.setdefault('_port_modes', np.array([]))
+        state.setdefault('params', None)  # since 0.21
+        state.setdefault('_ext_attrs', {})  # since 1.1
         self.__dict__.update(state)
 
     def attribute(self, prop_name: PrimaryPropertiesT, conversion: ComponentFuncT) -> np.ndarray:
@@ -2657,7 +2663,7 @@ class Network:
                          format_spec_rn: str = '{}', write_noise: bool = True,
                          parameter: Literal["S", "Y", "Z", "G", "H"] = "S",
                          version: Literal["1.0", "2.0", "2.1"] = "1.0",
-                         encoding: str = "ISO-8859-1") -> str | None:
+                         encoding: str | None = None) -> str | None:
 
         """
         Write a contents of the :class:`Network` to a touchstone file.
@@ -2730,8 +2736,10 @@ class Network:
         version : string
             Touchstone file format version. Supported versions are "1.0", "2.0", and "2.1".
             Version "1.0" preserves the legacy output format.
-        encoding : string
+        encoding : string, optional
             File encoding. Supported encodings are ISO-8859-1 and UTF-8.
+            If omitted, ISO-8859-1 is used, or UTF-8 if the comments or the
+            port names have characters that are missing in ISO-8859-1.
 
         Note
         ----
@@ -2748,6 +2756,12 @@ class Network:
         if version not in {"1.0", "2.0", "2.1"}:
             raise ValueError("`version` must be either '1.0', '2.0', or '2.1'")
 
+        if encoding is None:
+            encoding = "ISO-8859-1"
+            try:
+                "".join(map(str, [self.comments, *(self.port_names or [])])).encode(encoding)
+            except UnicodeEncodeError:
+                encoding = "UTF-8"
         normalized_encoding = _normalize_touchstone_encoding(encoding)
         is_version_2 = version in {"2.0", "2.1"}
 
