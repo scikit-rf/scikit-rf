@@ -2406,6 +2406,22 @@ class NetworkTestCase(unittest.TestCase):
         # operating on list
         self.assertTrue( ((a+[1+1j,2+2j]).s == np.array([[[2+3j]],[[5+6j]]])).all())
 
+    def test_operators_with_number_multiport(self):
+        for nports in (2, 3):
+            s = np.arange(1, 2 * nports**2 + 1).reshape(2, nports, nports) * (1 + 1j)
+            a = rf.Network(f=[1, 2], s=s, z0=1)
+
+            for number in (2, 2 - 1j):
+                np.testing.assert_allclose((a * number).s, s * number)
+                np.testing.assert_allclose((number * a).s, s * number)
+                np.testing.assert_allclose((a + number).s, s + number)
+                np.testing.assert_allclose((number + a).s, s + number)
+                np.testing.assert_allclose((a - number).s, s - number)
+                np.testing.assert_allclose((number - a).s, number - s)
+                np.testing.assert_allclose((a / number).s, s / number)
+
+            # one matrix for all frequencies
+            np.testing.assert_allclose((a * s[0]).s, s * s[0])
 
     def test_interpolate_linear(self):
         net = rf.Network(f=[0, 1, 3, 4], s=[0,1,9,16], f_unit="Hz")
