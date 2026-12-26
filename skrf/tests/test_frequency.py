@@ -186,6 +186,14 @@ class FrequencyTestCase(unittest.TestCase):
             self.assertListEqual(inv, [2])
             self.assertTrue(np.allclose(freq.f, [1, 2]))
 
+    def test_drop_non_monotonic_increasing_after_step_back(self):
+        with self.assertWarns(InvalidFrequencyWarning):
+            freq = rf.Frequency.from_f([1, 2, 5, 3, 4, 6], unit="Hz")
+
+        # 4 follows 3, but it is still below the 5 that is kept.
+        self.assertListEqual(freq.drop_non_monotonic_increasing(), [3, 4])
+        np.testing.assert_array_equal(freq.f, [1, 2, 5, 6])
+
     def test_immutability(self):
         """
         To avoid corner cases, it is not be possible to change the
