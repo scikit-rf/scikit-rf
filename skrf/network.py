@@ -3002,7 +3002,7 @@ class Network:
 
     def _write_noisedata(self, output, format_spec_nf_freq: str = '{}', format_spec_nf_min: str = '{}',
                          format_spec_g_opt_mag: str = '{}', format_spec_g_opt_phase: str = '{}',
-                         format_spec_rn: str = '{}', version: str = "1.0"):
+                         format_spec_rn: str = '{}', version: str = "1.0", *, r_ref: float | None = None):
         if version in {"2.0", "2.1"}:
             output.write("[Noise Data]\n")
         else:
@@ -3014,6 +3014,9 @@ class Network:
             new.noise = None
             new.resample(self.f_noise)
             new.noise = self.noise
+        if r_ref is not None:
+            # Only the reference for g_opt and normalized Rn changes, not the noise matrix.
+            new.z0 = r_ref
         # The option line specifies one frequency unit for both network and noise data.
         noise_frequencies = new.f_noise.f / self.frequency.multiplier
         for f, nf, g_opt, rn, z0 in zip(noise_frequencies, new.nfmin_db, new.g_opt, new.rn, new.z0):

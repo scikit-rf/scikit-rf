@@ -210,6 +210,23 @@ class MdifTestCase(unittest.TestCase):
                     self.assertEqual(mdif.comments, ["Länge in µm"])
                     self.assertEqual(mdif.params, ["x"])
 
+    def test_write_noise_reference_impedance(self):
+        freq = rf.Frequency(1, 1, 1, "GHz")
+        network = rf.Network(frequency=freq, s=[[[0.1, 0.02], [0.8, -0.05]]], z0=88, name="sample")
+        network.set_noise_a(freq, nfmin_db=2, gamma_opt=0.2, rn=15)
+        with tempfile.TemporaryDirectory() as tempdir:
+            path = os.path.join(tempdir, "noise.mdf")
+            NetworkSet([network]).write_mdif(path, r_ref=50)
+            with open(path, encoding="utf-8") as file:
+                references = [float(line.split()[-1]) for line in file if line.startswith("#")]
+            restored = NetworkSet.from_mdif(path)[0]
+
+        np.testing.assert_allclose(restored.z0, 50)
+        np.testing.assert_allclose(restored.z_opt, 132)
+        np.testing.assert_allclose(restored.rn, 15)
+        np.testing.assert_allclose(network.z0, 88)
+        self.assertEqual(references, [50, 50])
+
     def test_write_mixed_noise(self):
         noisy = rf.Network(os.path.join(os.path.dirname(__file__), "ts", "ex_18.s2p"))
         quiet = rf.Network(frequency=noisy.frequency, s=noisy.s, name="quiet")
