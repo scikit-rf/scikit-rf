@@ -14,7 +14,7 @@ import warnings
 from typing import TYPE_CHECKING
 
 import scipy
-from numpy import any, exp, imag, log, pi, real, sinh, sqrt, tanh, zeros
+from numpy import any, exp, expm1, imag, log, pi, real, sinh, sqrt, zeros
 
 from .. import constants as _const
 from ..constants import NumberLike
@@ -375,8 +375,13 @@ class CPW(Media):
         if has_metal_backside:
             # equation (4) from [GhNa83]
             # in qucs the 2 coefficient turn to 4 and fit better with ads
-            k3 = tanh(pi * a / 4. / h) / tanh(pi * b / 4. / h)
-            q3 = ellipa(k3)
+            # k3 = tanh(x) / tanh(y). k3 is close to 1 on thin substrates, so
+            # 1 - k3 and 1 - k3**2 are computed without cancellation
+            x = pi * a / 4. / h
+            y = pi * b / 4. / h
+            km = 2. * exp(-2. * x) * expm1(-2. * (y - x)) / ((1. + exp(-2. * x)) * expm1(-2. * y))
+            m1 = km * (2. - km)
+            q3 = scipy.special.ellipkm1(m1) / ellipk(m1)
             qz = 1. / (q1 + q3)
             # equation (7) from [GhNa83]
             # equivalent to e = (q1 + ep_r * q3) / (q1 + q3) and paper
@@ -527,25 +532,21 @@ class CPW(Media):
 
 def ellipa(k: NumberLike):
     """
-    Approximation of K(k)/K'(k).
-    First appeared in [#]_
-    More accurate expressions can be found in the above article and in [#]_.
+    Ratio K(k)/K'(k) of complete elliptic integrals of the first kind.
 
-    The maximum relative error of the approximation implemented here is
-    about 2 ppm, so good enough for any practical purpose.
+    K'(k) = K(sqrt(1 - k**2)). :func:`scipy.special.ellipkm1` computes it
+    without cancellation for a small modulus `k`.
 
-    References
-    ==========
-    .. [#] Hilberg, W., "From Approximations to Exact Relations for
-       Characteristic Impedances," IEEE Trans. MTT, May 1969.
-    .. [#] Abbott, J. T., "Modeling the Capacitive Behavior of Coplanar
-       Striplines and Coplanar Waveguides using Simple Functions",
-       Rochester Institute of Technology, Rochester, New York, June 2011.
+    Parameters
+    ----------
+    k : number or array-like
+        modulus, 0 <= k <= 1
+
+    Returns
+    -------
+    r : number or :class:`numpy.ndarray`
+        K(k)/K'(k)
     """
-    if k < sqrt(1. / 2.):
-        kp = sqrt(1 - k * k)
-        r = pi / log(2. * (1. + sqrt(kp)) / (1. - sqrt(kp)))
-    else:
-        r = log(2. * (1. + sqrt(k)) / (1. - sqrt(k))) / pi
-
-    return r
+    # scipy takes the parameter m = k**2, not the modulus k
+    m = k * k
+    return scipy.special.ellipk(m) / scipy.special.ellipkm1(m)
