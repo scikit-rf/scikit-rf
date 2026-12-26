@@ -6208,6 +6208,52 @@ def cascade(ntwkA: Network, ntwkB: Network) -> Network:
 
 
 
+def _cascade_2port_tree(s_arrays: Sequence[np.ndarray], det_tol: float = 1e-4) -> np.ndarray | None:
+    """Pairwise tree reduction of 2-port S-parameter matrices with singularity guard.
+
+    Returns ``None`` if any intermediate pairwise step encounters a small or
+    non-finite denominator ``|1 - a22 * b11| < det_tol`` so the caller can
+    fall back to sequential cascading.
+    """
+    S = np.stack(s_arrays)
+    p11, p12, p21, p22 = S[..., 0, 0], S[..., 0, 1], S[..., 1, 0], S[..., 1, 1]
+    tails: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
+
+    while p11.shape[0] > 1:
+        if p11.shape[0] % 2:
+            tails.append((p11[-1:], p12[-1:], p21[-1:], p22[-1:]))
+            p11, p12, p21, p22 = p11[:-1], p12[:-1], p21[:-1], p22[:-1]
+        a11, a12, a21, a22 = p11[0::2], p12[0::2], p21[0::2], p22[0::2]
+        b11, b12, b21, b22 = p11[1::2], p12[1::2], p21[1::2], p22[1::2]
+        det = 1.0 - a22 * b11
+        if np.any(np.abs(det) < det_tol) or not np.all(np.isfinite(det)):
+            return None
+        d = 1.0 / det
+        p11 = a11 + a12 * b11 * a21 * d
+        p12 = a12 * b12 * d
+        p21 = b21 * a21 * d
+        p22 = b22 + b21 * a22 * b12 * d
+
+    for b11, b12, b21, b22 in reversed(tails):
+        det = 1.0 - p22 * b11
+        if np.any(np.abs(det) < det_tol) or not np.all(np.isfinite(det)):
+            return None
+        d = 1.0 / det
+        p11, p12, p21, p22 = (
+            p11 + p12 * b11 * p21 * d,
+            p12 * b12 * d,
+            b21 * p21 * d,
+            b22 + b21 * p22 * b12 * d,
+        )
+
+    out = np.empty((p11.shape[1], 2, 2), dtype=p11.dtype)
+    out[:, 0, 0] = p11[0]
+    out[:, 0, 1] = p12[0]
+    out[:, 1, 0] = p21[0]
+    out[:, 1, 1] = p22[0]
+    return out
+
+
 def cascade_list(l: Sequence[Network]) -> Network:
     """
     Cascade a list of 2N-port networks.
@@ -6250,14 +6296,19 @@ def cascade_list(l: Sequence[Network]) -> Network:
                 break
 
         if z0_matches:
-            S = first.s.copy()
+            S = None
+            if len(l) >= 8 and len(first) <= 512:
+                S = _cascade_2port_tree([ntwk.s for ntwk in l])
+
             singular = False
-            for ntwk in l[1:]:
-                det = 1.0 - S[..., 1, 1] * ntwk.s[..., 0, 0]
-                if np.allclose(det, 0.0):
-                    singular = True
-                    break
-                S = cascade_2port_s(S, ntwk.s)
+            if S is None:
+                S = first.s.copy()
+                for ntwk in l[1:]:
+                    det = 1.0 - S[..., 1, 1] * ntwk.s[..., 0, 0]
+                    if np.allclose(det, 0.0):
+                        singular = True
+                        break
+                    S = cascade_2port_s(S, ntwk.s)
 
             if not singular:
                 out = first.copy(shallow_copy=True)

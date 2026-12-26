@@ -3685,6 +3685,51 @@ class NetworkTestCase(unittest.TestCase):
             sing_seq = sing_netA ** sing_netB
             np.testing.assert_allclose(sing_res.s, sing_seq.s)
 
+    def test_cascade_list_2port_tree(self):
+        """Test pairwise tree reduction in cascade_list for even and odd chain lengths."""
+        freq = rf.Frequency(1, 10, 21, unit='GHz')
+        for n in (8, 9, 15, 16, 33):
+            z_edges = [50 + 5 * (i % 4) for i in range(n + 1)]
+            nets = [
+                rf.Network(
+                    frequency=freq,
+                    s=(self.rng.random((21, 2, 2)) + 1j * self.rng.random((21, 2, 2))) * 0.1,
+                    z0=[z_edges[i], z_edges[i + 1]],
+                )
+                for i in range(n)
+            ]
+            res_seq = nets[0]
+            for ntwk in nets[1:]:
+                res_seq = res_seq ** ntwk
+            res_tree = rf.network.cascade_list(nets)
+            np.testing.assert_allclose(res_tree.s, res_seq.s, rtol=1e-12, atol=1e-14)
+            np.testing.assert_allclose(res_tree.z0, res_seq.z0)
+
+    def test_cascade_list_2port_tree_singular_intermediate_fallback(self):
+        """Pairwise tree reduction must fall back to sequential on singular or near-singular pairs."""
+        from skrf.network import _cascade_2port_tree
+
+        freq = rf.Frequency(1, 1, 1, 'GHz')
+        s_a = np.array([[[0.10, 0.25], [0.32, 0.15]]], dtype=complex)
+        s_b = np.array([[[0.08, 0.12], [0.34, 0.40]]], dtype=complex)
+        s_d = np.array([[[1.00, 0.14], [0.11, 0.12]]], dtype=complex)
+        s_thru = np.array([[[0.0, 1.0], [1.0, 0.0]]], dtype=complex)
+
+        for c22 in (1.0, np.nextafter(1.0, 0.0)):
+            s_c = np.array([[[0.05, 0.20], [0.20, c22]]], dtype=complex)
+            self.assertIsNone(_cascade_2port_tree([s_a, s_b, s_c, s_d]))
+
+            # Pad to length 8 so cascade_list enters the tree path and exercises fallback
+            nets = [
+                rf.Network(frequency=freq, s=s, z0=50)
+                for s in (s_a, s_b, s_c, s_d, s_thru, s_thru, s_thru, s_thru)
+            ]
+            res_seq = nets[0]
+            for ntwk in nets[1:]:
+                res_seq = res_seq ** ntwk
+            res_list = rf.network.cascade_list(nets)
+            np.testing.assert_allclose(res_list.s, res_seq.s, rtol=1e-12, atol=1e-14)
+
 
 
 suite = unittest.TestLoader().loadTestsFromTestCase(NetworkTestCase)
