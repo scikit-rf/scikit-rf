@@ -1698,19 +1698,18 @@ class Network:
 
     def nfdb_gs(self, gs: NumberLike) -> np.ndarray:
       """
-      Return dB(NF) foreach gamma_source x noise_frequency.
+      Return dB(NF) foreach gamma_source x frequency.
       """
       g = self.copy().s11
-      nfreq = self.noise_freq.npoints
+      g.s_def = 'power'
 
       if isinstance(gs, int | float | complex):
           g.s[:,0,0] = gs
           nfdb = 10.*np.log10(self.nf( g.z[:,0,0]))
       elif isinstance(gs, np.ndarray) :
-          npt =  gs.shape[0]
-          z = self.z0[0,0] * (1+gs)/(1-gs)
-          zf = np.broadcast_to(z[:,None], tuple((npt, nfreq)))
-          nfdb = 10.*np.log10(self.nf( zf))
+          z0 = self.z0[:,0]
+          z = (np.conj(z0) + gs[:,None]*z0)/(1-gs[:,None])
+          nfdb = 10.*np.log10(self.nf(z))
       else :
           g.s[:,0,0] = -1
           nfdb = 10.*np.log10(self.nf( g.z[:,0,0]))
@@ -2425,8 +2424,8 @@ class Network:
 
 
           nf_min = np.power(10., nfmin_db/10.)
-          # TODO maybe interpolate z0 as above
-          y_opt = 1./(self.z0[0, 0] * (1. + gamma_opt)/(1. - gamma_opt))
+          z0 = np.interp(noise_freq.f, self.f, self.z0[:, 0])
+          y_opt = (1. - gamma_opt)/(np.conj(z0) + gamma_opt*z0)
           noise = 4.*K_BOLTZMANN*T0*np.array(
                 [[rn, (nf_min-1.)/2. - rn*np.conj(y_opt)],
                 [(nf_min-1.)/2. - rn*y_opt, np.square(np.absolute(y_opt)) * rn]]
@@ -5220,7 +5219,8 @@ class Network:
                           "Specify a larger noise figure.", RuntimeWarning, stacklevel=2)
 
         # Compute noise figure circle center and radius
-        N = np.abs(1+self.g_opt)**2 * (10**(nf/10) - self.nfmin) / (4*self.rn / self.z0[0, 0])
+        z0 = self.z0[:, 0]
+        N = np.abs(np.conj(z0) + self.g_opt*z0)**2 * (10**(nf/10) - self.nfmin) / (4*self.rn * z0.real)
         nfc_center = self.g_opt / (N + 1)
         nfc_radius = np.sqrt(N*(N + 1 - abs(self.g_opt) ** 2)) / (N + 1)
 
