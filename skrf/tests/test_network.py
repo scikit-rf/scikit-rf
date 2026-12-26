@@ -3620,6 +3620,22 @@ class NetworkTestCase(unittest.TestCase):
         res_fast_2d = cascade_2port_s(s1_2d, s2_2d)
         np.testing.assert_allclose(res_fast_2d, res_conn[0])
 
+    def test_cascade_singular_frequency(self):
+        # Two thrus except at the middle frequency, where the internal
+        # ports reflect fully and the external ports are isolated.
+        freq = rf.Frequency(1, 3, 3, 'GHz')
+        thru = np.array([[0, 1], [1, 0]], dtype=complex)
+        expected = np.stack([thru, np.diag([0.25, -0.5]), thru])
+        a = rf.Network(frequency=freq, s=np.stack([thru, np.diag([0.25, 1]), thru]))
+        b = rf.Network(frequency=freq, s=np.stack([thru, np.diag([1, -0.5]), thru]))
+
+        with self.assertWarnsRegex(RuntimeWarning, 'Singular matrix'):
+            connected = connect(a, 1, b, 0)
+        np.testing.assert_allclose(connected.s, expected)
+        with self.assertWarnsRegex(RuntimeWarning, 'Singular matrix'):
+            cascaded = rf.network.cascade_list([a, b])
+        np.testing.assert_allclose(cascaded.s, expected)
+
     def test_cascade_list_2port(self):
         """Test cascade_list fast path for 2-port networks."""
         freq = rf.Frequency(1, 10, 21, unit='GHz')
