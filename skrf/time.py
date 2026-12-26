@@ -152,7 +152,8 @@ def find_n_peaks(x: np.ndarray, n: int, thres: float = 0.9, **kwargs) -> list[in
     n : int
         number of peaks to search for
     thres : float, optional
-        threshold, default is 0.9
+        Normalized threshold to start with, see :func:`indexes`. It is halved until `n` peaks
+        are found, up to 9 times. Default is 0.9.
     **kwargs : optional keyword arguments passed to :func:`indexes`
 
     Returns
@@ -167,15 +168,13 @@ def find_n_peaks(x: np.ndarray, n: int, thres: float = 0.9, **kwargs) -> list[in
     """
     for _dummy in range(10):
 
-        idx = indexes(x, **kwargs)
+        idx = indexes(x, thres=thres, **kwargs)
         if len(idx) < n:
             thres *= .5
 
         else:
-            peak_vals = sorted(x[idx], reverse=True)[:n]
-            peak_idxs = [x.tolist().index(k) for k in peak_vals]
-
-            return peak_idxs
+            # sort the indexes, not the values, to keep peaks of equal height apart
+            return idx[np.argsort(-x[idx], kind='stable')][:n].tolist()
     raise ValueError('Couldnt find %i peaks' % n)
 
 time_lookup_dict = {
