@@ -752,7 +752,7 @@ class Frequency:
                     # the dimensions are full, so lets loop and plot each
                     for m in range(np.shape(y)[1]):
                         for n in range(np.shape(y)[2]):
-                            self.plot(y[:, m, n], *args, **kwargs)
+                            self.plot(y[:, m, n], *args, ax=ax, **kwargs)
                     return
             if len(y) == len(self):
                 pass
@@ -767,7 +767,7 @@ class Frequency:
         ax.plot(self.f, y, *args, **kwargs)
         scale_frequency_ticks(ax, self.unit)
         ax.autoscale(axis='x', tight=True)
-        self.labelXAxis()
+        self.labelXAxis(ax=ax)
 
 
 def overlap_freq(f1: Frequency,f2: Frequency) -> Frequency:
