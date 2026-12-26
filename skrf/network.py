@@ -3964,7 +3964,12 @@ class Network:
         # the delayed port is still the same port of this network
         if self.port_names is not None:
             l.port_names = [self.port_names[port]] * 2
-        return connect(self, port, l, 0)
+        delayed = connect(self, port, l, 0)
+        # Connecting two two-ports puts the free port of the line last.
+        if self.nports == 2 and port == 0:
+            delayed.flip()
+            delayed.port_modes = self.port_modes.copy()
+        return delayed
 
     def windowed(self, window: str | float | tuple[str, float] | Callable =('kaiser', 6),
             normalize: bool = True, center_to_dc: bool | None = None) -> Network:
