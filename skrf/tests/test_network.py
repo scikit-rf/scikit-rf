@@ -3278,6 +3278,30 @@ class NetworkTestCase(unittest.TestCase):
         self.assertTrue(np.allclose(ntwk.s, combined_ntwk.s))
         self.assertTrue(np.allclose(ntwk.z0, combined_ntwk.z0))
 
+    def test_composed_networks_keep_s_def(self):
+        """Ports are only picked or rearranged, so the wave definition of the S-parameters stays."""
+        freq = rf.Frequency(1, 2, 2, unit='GHz')
+        s = 0.2 * rf.mathFunctions.rand_c(2, 3, 3, rng=self.rng)
+        z0 = 50 + 20j
+
+        for s_def in rf.constants.S_DEFINITIONS:
+            ntwk = rf.Network(frequency=freq, s=s, z0=z0, s_def=s_def, name='p')
+            expected = rf.Network(frequency=freq, s=s[:, :2, :2], z0=z0, s_def=s_def)
+            sub = ntwk.subnetwork([0, 1])
+            one = ntwk.subnetwork([0])
+            pairs = [ntwk.subnetwork(ports) for ports in [(0, 1), (0, 2), (1, 2)]]
+            results = {
+                'subnetwork': sub,
+                'n_oneports_2_nport': rf.network.n_oneports_2_nport([one] * 4),
+                'n_twoports_2_nport': rf.network.n_twoports_2_nport(pairs, 3),
+                'twoport_to_nport': rf.network.twoport_to_nport(sub, 0, 1, 2),
+                'stitch': rf.network.stitch(sub[0], sub[1]),
+            }
+            for name, result in results.items():
+                with self.subTest(s_def=s_def, function=name):
+                    self.assertEqual(result.s_def, s_def)
+            np.testing.assert_allclose(sub.z, expected.z)
+
     def test_subnetwork_port_names(self):
         """ Test that subnetwork keeps port_names property. Issue #429 """
         self.ntwk1.port_names = ['A', 'B']
