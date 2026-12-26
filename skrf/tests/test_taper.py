@@ -143,7 +143,7 @@ class KlopfensteinTestCase(unittest.TestCase):
         a = np.arccosh(1 / rmax)
         log_value = log(start * stop) / 2 + log_ratio / np.cosh(a) * (
             a * a * KlopfensteinTestCase.phi(2 * z / length, a)
-            + np.heaviside(z - length / 2, 1)
+            + np.heaviside(z - length / 2, 0)
             + np.heaviside(z + length / 2, 1)
             - 1
         )
@@ -188,3 +188,28 @@ class KlopfensteinTestCase(unittest.TestCase):
             linspace(0, self.length, self.n_sections), self.length, self.start, self.stop, 0.01
         )
         assert_equal(self.taper2.value_vector, expected_value_vector)
+
+    def test_endpoint_steps_and_symmetry(self):
+        rmax = 0.05
+        a = np.arccosh(1 / rmax)
+        values = self.taper1.value_vector
+
+        expected_start = self.start * (self.stop / self.start) ** (1 / (2 * np.cosh(a)))
+        expected_stop = self.stop * (self.start / self.stop) ** (1 / (2 * np.cosh(a)))
+
+        assert_allclose(values[0], expected_start, rtol=1e-12)
+        assert_allclose(values[-1], expected_stop, rtol=1e-12)
+        assert_allclose(values * values[::-1], self.start * self.stop, rtol=1e-12)
+
+    def test_reversibility(self):
+        reversed_taper = rf.taper.Klopfenstein(
+            med=CPW,
+            start=self.stop,
+            stop=self.start,
+            n_sections=self.n_sections,
+            length=self.length,
+            length_unit="mm",
+            param="w",
+            med_kw={"frequency": self.frequency, "s": 6e-6},
+        )
+        assert_allclose(self.taper1.value_vector, reversed_taper.value_vector[::-1], rtol=1e-12)
