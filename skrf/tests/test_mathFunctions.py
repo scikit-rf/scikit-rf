@@ -8,6 +8,7 @@ from numpy.testing import assert_almost_equal, assert_equal
 import skrf.mathFunctions as mFuncs
 from skrf.constants import EIG_MIN, INF
 from skrf.mathFunctions import LOG_OF_NEG, rand_c, set_rand_rng
+from skrf.network import Network
 
 
 class TestUnitConversions(unittest.TestCase):
@@ -238,6 +239,25 @@ class TestUnitConversions(unittest.TestCase):
         A = np.diag([1, 1, 1, 1]).reshape(1, 4, 4)
         A2 = mFuncs.nudge_eig(A)
         self.assertTrue(A is A2)
+
+    def test_nudge_eig_preserves_unaffected_frequencies(self):
+        matrices = np.array([[[1, 1], [0, 1]], [[1, 1], [1, 1]]], dtype=complex)
+        original = matrices.copy()
+        nudged = mFuncs.nudge_eig(matrices, cond=1e-3)
+
+        np.testing.assert_array_equal(matrices, original)
+        self.assertFalse(np.shares_memory(nudged, matrices))
+        np.testing.assert_array_equal(nudged[0], original[0])
+        np.testing.assert_allclose(nudged[1], [[1.001, 0.999], [0.999, 1.001]])
+
+    def test_nudge_eig_returns_plain_array_for_network_parameter(self):
+        network = Network(s=np.array([np.eye(2), np.ones((2, 2))]))
+        matrices = network.s
+        matrices.flags.writeable = False
+        nudged = mFuncs.nudge_eig(matrices, cond=1e-3)
+
+        self.assertIs(type(nudged), np.ndarray)
+        self.assertFalse(np.shares_memory(nudged, matrices))
 
     def test_nudge_default_params(self):
         "Test default params and passing different optional params"

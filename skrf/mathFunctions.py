@@ -1444,7 +1444,10 @@ def nudge_eig(mat: np.ndarray,
     # Correct the eigenvalues
     eigw[mask] = np.maximum(mask_cond, mask_min)
 
-    # Now assemble the eigendecomposited matrices back
-    e = np.zeros_like(mat, dtype=np.complex128)
-    np.einsum('ijj->ij', e)[...] = eigw
-    return rsolve(eigv, eigv @ e)
+    # Even an invertible matrix can lack a full eigenbasis.
+    changed = mask.any(axis=1)
+    vectors = eigv[changed]
+    values = eigw[changed].astype(np.complex128)
+    result = mat.astype(np.complex128, subok=False)
+    result[changed] = rsolve(vectors, vectors * values[:, None, :])
+    return result
