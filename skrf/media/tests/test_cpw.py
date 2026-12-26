@@ -297,7 +297,7 @@ class CPWTestCase(unittest.TestCase):
     def test_elliptic_integrals(self):
         """
         Test that the complete elliptic integrals K(k1) and K'(k1) used for the
-        conductor loss agree with the K(k)/K'(k) approximation `ellipa`.
+        conductor loss agree with the K(k)/K'(k) ratio `ellipa`.
 
         scipy.special.ellipk takes the parameter m = k**2, so the modulus k1
         must be squared before the call.
@@ -314,6 +314,27 @@ class CPWTestCase(unittest.TestCase):
             self.assertAlmostEqual(kk1, ellipk(k1 * k1), places = 12)
             self.assertAlmostEqual(kpk1, ellipk(1. - k1 * k1), places = 12)
             self.assertAlmostEqual(kk1 / kpk1 / ellipa(k1), 1., places = 5)
+
+    def test_thin_substrate(self):
+        """
+        Small moduli (air below) and moduli close to 1 (metal below).
+
+        Reference values of (zl_eff, ep_reff) from the same equations with
+        the elliptic integrals of mpmath at high precision.
+        """
+        cases = [
+            # w, s, h, has_metal_backside, zl_eff, ep_reff
+            (3e-3, .30e-3, 25e-6, False, 74.1600078580809, 1.1128369745737563),
+            (3e-3, .35e-3, 25e-6, False, 77.4040455119573, 1.1014216835307438),
+            (2.4e-3, .3e-3, 1e-4, True, 6.762697421392075, 4.206288672851637),
+            (3e-3, .3e-3, 1e-4, True, 5.491337840770043, 4.246857810688107),
+        ]
+        freq = Frequency(1, 1, 1, 'GHz')
+        for w, s, h, metal, zl_ref, ep_ref in cases:
+            cpw = CPW(freq, w=w, s=s, h=h, ep_r=4.5, has_metal_backside=metal)
+            zl_eff, ep_reff = cpw.analyse_quasi_static(4.5, w, s, h, None, metal)[:2]
+            np.testing.assert_allclose(zl_eff, zl_ref, rtol=1e-12)
+            np.testing.assert_allclose(ep_reff, ep_ref, rtol=1e-12)
 
     def test_zero_thickness(self):
         """
