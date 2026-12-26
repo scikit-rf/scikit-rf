@@ -2466,6 +2466,13 @@ class NetworkTestCase(unittest.TestCase):
             c = a.interpolate(freq, kind=method)
             self.assertTrue(np.allclose(b.s, c.s))
 
+    def test_crop_out_of_range_message(self):
+        a = rf.Network(f=[1, 2, 3], s=[1, 2, 3], z0=50, f_unit="ghz")
+        with pytest.raises(ValueError, match=r"largest frequency in this Network object, which was 3\.0$"):
+            a.cropped(4, 5)
+        with pytest.raises(ValueError, match=r"smallest frequency in this Network object, which was 1\.0$"):
+            a.cropped(0.1, 0.5)
+
     def test_interpolate_self(self):
         """Test resample."""
         a = rf.Network(f=[1,2], s=[1+2j, 3+4j], z0=1)
