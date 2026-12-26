@@ -76,6 +76,16 @@ class CircuitTestConstructor(unittest.TestCase):
         # s_act should be equal to s22 if a = [0,1]
         assert_array_almost_equal(self.circuit.s_active([0, 1])[:,1], self.circuit.s_external[:,1,1])
 
+    def test_z_y_active_complex_z0(self):
+        """
+        A 100 ohm load has the same active and ordinary impedance.
+        """
+        port = Circuit.Port(self.freq, 'p', z0=50 + 30j)
+        load = rf.Network(frequency=self.freq, z0=50, s=np.full((len(self.freq), 1, 1), 1 / 3), name='load')
+        circuit = Circuit([[(port, 0), (load, 0)]])
+        np.testing.assert_allclose(circuit.z_active([1]), 100, rtol=1e-12)
+        np.testing.assert_allclose(circuit.y_active([1]), 0.01, rtol=1e-12)
+
     def test_auto_reduce(self):
         """
         Test the auto_reduce parameter of the Circuit constructor
