@@ -6004,7 +6004,8 @@ class MultiportCal:
                 else:
                     self._coefs[p[1]][c2] = coefs[c]
             elif c == 'k':
-                self._coefs[p[k_side]][c] = coefs[c]
+                # Two-port `k` is the ratio of the second port's `k` to the first port's `k`.
+                self._coefs[p[k_side]][c] = coefs[c] if k_side == 1 else 1 / coefs[c]
                 if 'k' not in self._coefs[p[not k_side]].keys():
                     self._coefs[p[not k_side]][c] = one
             else:

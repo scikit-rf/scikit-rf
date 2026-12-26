@@ -2616,5 +2616,34 @@ class MultiportSOLTTest(MultiportCalTest):
                 a = self.wg.random(nports=self.n_ports)
                 self.assertEqual(self.cal.embed(a),self.measure(a))
 
+    def test_common_port(self):
+        """Any port can be the common port of the thrus, not only port 0."""
+        self.wg = WG
+        wg = self.wg
+
+        for nports in [3, 4]:
+            self.n_ports = nports
+            self.make_error_networks(wg, nports)
+            dut = wg.random(nports=nports, name='dut')
+            dut_meas = self.measure(dut)
+            reflects = [wg.open(nports=nports), wg.short(nports=nports), wg.match(nports=nports)]
+
+            for common in range(nports):
+                thrus = [rf.network.twoport_to_nport(wg.line(20, 'deg'), *sorted((common, i)), nports)
+                         for i in range(nports) if i != common]
+                ideals = thrus + reflects
+                measured = [self.measure(k) for k in ideals]
+
+                for method, switch_terms in [(SOLT, None), (UnknownThru, self.gammas)]:
+                    with self.subTest(nports=nports, common=common, method=method.__name__):
+                        cal = MultiportSOLT(method, measured, ideals, isolation=measured[-1],
+                                            switch_terms=switch_terms)
+
+                        for e, c in enumerate(cal.coefs):
+                            np.testing.assert_allclose(c['k'] / cal.coefs[0]['k'],
+                                                       self.Z.s[:, nports, 0] / self.Z.s[:, nports + e, e])
+                        np.testing.assert_allclose(cal.apply_cal(dut_meas).s, dut.s, atol=1e-6)
+                        np.testing.assert_allclose(cal.embed(dut).s, dut_meas.s, atol=1e-6)
+
 if __name__ == "__main__":
     unittest.main()
