@@ -68,6 +68,13 @@ class QfactorTests(unittest.TestCase):
         # Incorrect resonance type raises a ValueError
         self.assertRaises(ValueError, Qfactor, self.ntwk_1port, 'dummy')
 
+        # The error for a type that was changed afterwards names it
+        _Q = Qfactor(self.ntwk_1port, res_type='reflection')
+        opt_res = _Q.fit()
+        _Q.res_type = 'dummy'
+        with self.assertRaisesRegex(ValueError, 'Unknown resonance type dummy'):
+            _Q.Q_unloaded(opt_res)
+
         # Asking for fitted S-param and Network without prior fit raises a ValueError
         _Q = Qfactor(self.ntwk_1port, res_type='reflection')
         self.assertRaises(ValueError, _Q.fitted_s)

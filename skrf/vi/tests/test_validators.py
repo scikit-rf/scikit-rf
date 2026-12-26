@@ -148,3 +148,11 @@ def test_dict_validator():
 
     v = validators.DictValidator(arg_str, re.compile(r"(?P<a>\d),(?P<b>\d)"))
     assert v.validate_input({"a":1, "b":2}) == "1,2"
+
+
+def test_delimited_str_validator():
+    v = validators.DelimitedStrValidator(dtype=int)
+    assert v.validate_input([1, 2, 3]) == "1,2,3"
+
+    with pytest.raises(ValidationError, match="All elements must be of type <class 'int'>"):
+        v.validate_input([1, "2"])
