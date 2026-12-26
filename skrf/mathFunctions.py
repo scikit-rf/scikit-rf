@@ -771,9 +771,13 @@ def null(A: np.ndarray, eps: float = 1e-15):
     https://scipy-cookbook.readthedocs.io/items/RankNullspace.html
     https://stackoverflow.com/questions/5889142/python-numpy-scipy-finding-the-null-space-of-a-matrix
     """
-    u, s, vh = np.linalg.svd(A)
-    null_space = np.compress(s <= eps, vh, axis=0)
-    return null_space.T
+    if np.ndim(A) > 2:
+        raise ValueError("Expected a single matrix")
+    _, s, vh = np.linalg.svd(A)
+    # For wide matrices, the extra rows of vh correspond to implicit zeros.
+    if s.size < vh.shape[0]:
+        s = np.pad(s, (0, vh.shape[0] - s.size))
+    return vh[s <= eps].conj().T
 
 
 def inf_to_num(x: NumberLike):
