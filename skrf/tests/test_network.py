@@ -2671,6 +2671,12 @@ class NetworkTestCase(unittest.TestCase):
         ntwk_viol = rf.Network(f=[1], s=[[[s_viol]]], z0=50)
         self.assertTrue(ntwk_viol.is_passive(tol=1e-3), 'Boundary violation within tolerance is accepted.')
         self.assertFalse(ntwk_viol.is_passive(tol=1e-5), 'Boundary violation outside tolerance is rejected.')
+
+        # non-finite values and empty frequency arrays
+        ntwk_nan = rf.Network(f=[1, 2], s=[[[0.5]], [[np.nan]]], z0=50)
+        self.assertFalse(ntwk_nan.is_passive(), 'NaN S-parameters are not passive.')
+        ntwk_empty = rf.Network(f=[], s=np.zeros((0, 2, 2), dtype=complex), z0=50)
+        self.assertTrue(ntwk_empty.is_passive(), 'Empty network is vacuously passive.')
         return
 
     def test_is_lossless(self):
@@ -2686,6 +2692,8 @@ class NetworkTestCase(unittest.TestCase):
                           [-1j/np.sqrt(2), -1./2, 1./2]],
                        z0=50)
         self.assertTrue(b.is_lossless(), 'This unmatched power divider is lossless.')
+        ntwk_nan = rf.Network(f=[1, 2], s=[[[1.0]], [[np.nan]]], z0=50)
+        self.assertFalse(ntwk_nan.is_lossless(), 'NaN S-parameters are not lossless.')
         return
 
     def test_touchstone_noise_uses_configured_unit(self):
