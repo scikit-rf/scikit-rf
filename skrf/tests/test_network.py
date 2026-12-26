@@ -1830,6 +1830,20 @@ class NetworkTestCase(unittest.TestCase):
 
         assert to_ports_name == ntwk_renum.port_names
 
+    def test_renumber_mixed_modes(self):
+        mixed = self.ntwk1.copy()
+        mixed.se2gmm(p=1)
+        swapped = mixed.flipped()
+        np.testing.assert_array_equal(swapped.port_modes, ['C', 'D'])
+        np.testing.assert_array_equal(mixed.port_modes, ['D', 'C'])
+
+        # Interleave the ports of the two networks: D1, D2, C1, C2.
+        both = rf.network.concat_ports([mixed, mixed], port_order='second')
+        np.testing.assert_array_equal(both.port_modes, ['D', 'D', 'C', 'C'])
+        sub = both.subnetwork([1, 2])
+        sub.renumber([0, 1], [1, 0])
+        np.testing.assert_array_equal(sub.port_modes, ['C', 'D'])
+
     def test_de_embed_by_inv(self):
         self.assertEqual(self.ntwk1.inv ** self.ntwk3, self.ntwk2)
         self.assertEqual(self.ntwk3 ** self.ntwk2.inv, self.ntwk1)
