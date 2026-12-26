@@ -542,8 +542,10 @@ class Mdif:
                     # this "END" terminates "ACDATA" (s-parameters) and begins noise ("NDATA")
                     mdif.write("END\n\nBEGIN NDATA\n")
                     mdif.write("%F nfmin n11x n11y rn\n")
-                    mdif.write(f"# {ntwk.frequency.unit} S MA R {ntwk.z0[0, 0].real}\n")
-                    ntwk._write_noisedata(output=mdif)
+                    r_ref = kwargs.get("r_ref")
+                    reference = ntwk.z0[0, 0] if r_ref is None else r_ref
+                    mdif.write(f"# {ntwk.frequency.unit} S MA R {reference.real}\n")
+                    ntwk._write_noisedata(output=mdif, r_ref=r_ref)
 
                 mdif.write("END\n\n")
 
