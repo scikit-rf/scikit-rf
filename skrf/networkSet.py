@@ -663,7 +663,7 @@ class NetworkSet:
         """
         if rng is None:
             rng = mf.rand_rng()
-        idx = rng.randint(0,len(self), n)
+        idx = rng.choice(len(self), n)
         out = [self.ntwk_set[k] for k in idx]
 
         if n ==1:
