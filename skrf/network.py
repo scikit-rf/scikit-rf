@@ -6111,7 +6111,8 @@ def innerconnect(ntwkA: Network, k: int | str, l: int | str, num: int = 1) -> Ne
 
     # recur if we're connecting more than one port
     if num > 1:
-        ntwkC = innerconnect(ntwkC, k, l - 1, num - 1)
+        # the next pair is (k+1, l+1); each index moves down by the removed ports below it
+        ntwkC = innerconnect(ntwkC, k - (l < k), l - (k < l), num - 1)
 
     if ntwkC.s_def != s_def_original:
         ntwkC.renormalize(ntwkC.z0, s_def_original)
