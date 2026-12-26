@@ -2510,6 +2510,39 @@ class NetworkTestCase(unittest.TestCase):
             self.assertIsInstance(port_modes, np.ndarray)
             self.assertEqual(list(port_modes), ['S', 'S'])
 
+    def test_slice_network_from_old_pickle(self):
+        a = rf.Network(f=[1, 2, 3], s=np.zeros((3, 4, 4)), z0=50)
+        a.se2gmm(2)
+        state = a.__dict__.copy()
+        port_modes = state.pop('_port_modes')
+        del state['_ext_attrs']  # since version 1.1
+        del state['params']  # since version 0.21
+
+        # port_modes was a plain attribute in 1.0 and 1.1, and did not exist before
+        for old_attributes, expected in (({'port_modes': port_modes}, ['D', 'D', 'C', 'C']),
+                                         ({}, ['S', 'S', 'S', 'S'])):
+            b = rf.Network.__new__(rf.Network)
+            b.__setstate__({**state, **old_attributes})
+
+            self.assertEqual(list(b[0:2].port_modes), expected)
+            self.assertEqual(b.copy(), a)
+
+    def test_write_touchstone_text_not_in_latin1(self):
+        for text, encoding in (('width 5 µm', 'latin-1'), ('50 Ω line', 'utf-8')):
+            a = rf.Network(f=[1, 2, 3], s=[0.1, 0.2, 0.3], z0=50, comments=text)
+            b = rf.Network(f=[1, 2, 3], s=[0.1, 0.2, 0.3], z0=50, port_names=[text])
+            for ntwk in (a, a[0:2], b):
+                with self.subTest(text, n=len(ntwk)), tempfile.TemporaryDirectory() as tmpdir:
+                    path = os.path.join(tmpdir, 'a.s1p')
+                    ntwk.write_touchstone(path)
+                    with open(path, encoding=encoding) as file:
+                        self.assertIn(text, file.read())
+                    self.assertEqual(len(rf.Network(path)), len(ntwk))
+
+        # comments that are not a string are left out
+        c = rf.Network(f=[1], s=[0.1], z0=50, comments=['a', 'b'])
+        self.assertTrue(c.write_touchstone('c', return_string=True, skrf_comment=False).startswith('#'))
+
     # Network classifiers
     def test_is_reciprocal(self):
         a = rf.Network(f=[1],

@@ -189,7 +189,7 @@ class NetworkSet:
             # keep only unique terms
             for p in self.coords.keys():
                 self.coords[p] = list(set(self.coords[p]))
-        except TypeError:  # .params is None
+        except (TypeError, KeyError):  # .params is None or has other keys
             self.coords = None
 
         # create list of network properties, which we use to dynamically
@@ -224,6 +224,12 @@ class NetworkSet:
         for operator_name in \
                 ['__pow__','__floordiv__','__mul__','__truediv__','__add__','__sub__']:
             self.__add_a_operator(operator_name)
+
+    def __getstate__(self) -> dict:
+        state = self.__dict__.copy()
+        # dims is a view of the keys of params, which cannot be pickled
+        state['dims'] = dict.fromkeys(state.get('dims', ()))
+        return state
 
     @classmethod
     def from_zip(cls, zip_file_name: str | Path, sort_filenames: bool = True, *args, **kwargs):

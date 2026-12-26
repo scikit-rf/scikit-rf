@@ -97,6 +97,14 @@ class NetworkSetTestCase(unittest.TestCase):
         ntwk_set1 = NetworkSet([self.ntwk_freq1_1p, self.ntwk_freq1_1p])
         ntwk_set2 = NetworkSet([self.ntwk_freq2_1p, self.ntwk_freq2_1p])
 
+    def test_params_with_different_keys(self):
+        ntwks = [rf.Network(f=[1, 2, 3], s=[s, s, s], z0=50, params={key: 1})
+                 for s, key in ((0.1, 'x'), (0.3, 'y'))]
+
+        for ns in (NetworkSet(ntwks), NetworkSet([n[0:2] for n in ntwks])):
+            self.assertIsNone(ns.coords)
+            np.testing.assert_allclose(ns.mean_s.s, 0.2)
+
     def test_from_zip(self):
         """
         Test the `NetworkSet.from_zip()` constructor class method.
@@ -214,6 +222,14 @@ class NetworkSetTestCase(unittest.TestCase):
         self.assertRaises(ValueError, ns.write)
         with tempfile.TemporaryDirectory() as tempdir:
             ns.write(file=os.path.join(tempdir, "testing.ns"))
+
+            # Networks with params, and slices of them
+            for ns in (self.ns_params, NetworkSet([ntwk[0:2] for ntwk in self.ns_params])):
+                file = os.path.join(tempdir, "params.ns")
+                ns.write(file=file)
+                ns_read = rf.io.read(file)
+                self.assertEqual(ns_read, ns)
+                self.assertEqual(ns_read.params_values, ns.params_values)
 
     def test_write_spreadsheet(self):
         """
