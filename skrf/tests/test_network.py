@@ -1536,6 +1536,20 @@ class NetworkTestCase(unittest.TestCase):
         # Check that the two networks are the same
         self.assertTrue(np.allclose(ntwk_cnt.s, par_ntwk.s))
 
+    def test_innerconnect_num_with_k_above_l(self):
+        # every port has its own impedance, so the mismatch branch is used too
+        s = self.rng.random((2, 8, 8)) / 8 + 1j * self.rng.random((2, 8, 8)) / 8
+        ntwk = rf.Network(s=s, f=[1, 2], f_unit="GHz", z0=np.arange(50, 58),
+                          port_names=[f"p{i}" for i in range(8)])
+
+        # both calls join ports 1-4 and 2-5, so the results must be identical
+        expected = rf.network.innerconnect(ntwk, 1, 4, num=2)
+        result = rf.network.innerconnect(ntwk, 4, 1, num=2)
+
+        np.testing.assert_allclose(result.s, expected.s)
+        np.testing.assert_allclose(result.z0, expected.z0)
+        assert result.port_names == expected.port_names == ["p0", "p3", "p6", "p7"]
+
     def test_parallelconnect_inner(self):
         # Create a network with 4 ports
         s = self.rng.random((1, 4, 4))
