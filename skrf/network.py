@@ -6036,9 +6036,15 @@ def parallelconnect(ntwks: Sequence[Network] | Network,
     # Get the global scattering matrix
     s = X @ np.linalg.inv(np.identity(dim) - C @ X)
 
+    s = s[:, out_ind[0], out_ind[1]]
+    z0 = np.array(z0_ext).T
+    s_def = ntwks[0].s_def
+
+    # the matrices above are traveling waves, go back to the definition of the inputs
     connected = Network(frequency = ntwks[0].frequency,
-                        s = s[:, out_ind[0], out_ind[1]],
-                        z0 = np.array(z0_ext).T,
+                        s = s2s(s, z0, s_def, 'traveling'),
+                        z0 = z0,
+                        s_def = s_def,
                         name = name)
     connected.port_names = port_names_ext
     return connected
