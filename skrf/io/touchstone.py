@@ -978,7 +978,7 @@ def hfss_touchstone_2_network(filename: str) -> Network:
 
     Examples
     --------
-    >>> my_network = rf.io.hfss_touchstone_2_network('DUT.s2p')
+    >>> my_network = rf.io.hfss_touchstone_2_network('hfss_twoport.s2p')
 
     See Also
     --------
