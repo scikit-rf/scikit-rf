@@ -704,6 +704,16 @@ class EightTermTest(unittest.TestCase, CalibrationTest):
         out.s[:,0,1] += self.Ir.s[:,0,0]
         return out
 
+    def test_convert_8term_coefs_2_pna(self):
+        self.cal.run()
+        coefs = self.cal.coefs_12term
+
+        pna = rf.calibration.convert_skrfcoefs_2_pna(self.cal.coefs)
+
+        self.assertEqual(len(pna), 12)
+        for k, v in rf.calibration.convert_pnacoefs_2_skrf(pna).items():
+            np.testing.assert_allclose(v, coefs[k])
+
     def test_renormalize(self):
         dut = self.wg.random(nports=2, name='DUT')
         dut_meas = self.measure(dut)
@@ -1402,6 +1412,21 @@ class TwelveTermTest(unittest.TestCase, CalibrationTest):
         m.s[:,1,0] += self.If.s[:,0,0]
         m.s[:,0,1] += self.Ir.s[:,0,0]
         return m
+
+    def test_convert_skrfcoefs_2_pna(self):
+        self.cal.run()
+        coefs = self.cal.coefs
+        # these have no PNA counterpart
+        self.assertIn('forward switch term', coefs)
+        self.assertIn('k', coefs)
+
+        pna = rf.calibration.convert_skrfcoefs_2_pna(coefs)
+
+        self.assertEqual(len(pna), 12)
+        np.testing.assert_allclose(pna['Directivity(2,2)'], coefs['reverse directivity'])
+        np.testing.assert_allclose(pna['LoadMatch(2,1)'], coefs['forward load match'])
+        for k, v in rf.calibration.convert_pnacoefs_2_skrf(pna).items():
+            np.testing.assert_allclose(v, coefs[k])
 
     def test_forward_directivity_accuracy(self):
         self.assertEqual(
