@@ -273,3 +273,32 @@ class TestRandom(unittest.TestCase):
         self.assertTrue((result1_seed43 == result2_seed43).all())
         self.assertFalse((result1_seed42 == result1_seed43).all())
         self.assertFalse((result2_seed42 == result2_seed43).all())
+
+
+class TestPsd2TimeDomain(unittest.TestCase):
+    """
+    Test psd2TimeDomain().
+    """
+    def setUp(self):
+        self.f = np.linspace(0, 10e9, 101)
+
+    def test_window(self):
+        y = np.exp(-2j * pi * self.f * 1e-9)
+        t_rect, s_rect = mFuncs.psd2TimeDomain(self.f, y, windowType='rect')
+        self.assertEqual(len(t_rect), 2 * len(self.f) - 1)
+        self.assertEqual(len(s_rect), 2 * len(self.f) - 1)
+
+        # the default is a hamming window
+        t, s = mFuncs.psd2TimeDomain(self.f, y)
+        _, s_ref = mFuncs.psd2TimeDomain(self.f, y * np.hamming(len(self.f)), windowType='rect')
+        assert_almost_equal(t, t_rect)
+        assert_almost_equal(s, s_ref)
+
+    def test_impulse_position(self):
+        # a flat spectrum is an impulse at t = 0
+        t, s = mFuncs.psd2TimeDomain(self.f, np.ones(len(self.f)), windowType='rect')
+        self.assertEqual(t[np.argmax(s)], 0)
+
+        # and a linear phase delays it
+        t, s = mFuncs.psd2TimeDomain(self.f, np.exp(-2j * pi * self.f * 1e-9), windowType='rect')
+        assert_almost_equal(t[np.argmax(s)], 1e-9)
