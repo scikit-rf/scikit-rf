@@ -4813,13 +4813,20 @@ class Network:
         r"""
         Return the active Z-parameters of the network for a defined wave excitation a.
 
-        The active Z-parameters are defined by:
+        The active Z-parameters depend on the S-parameter definition.
+        For power waves:
 
         .. math::
 
-           \mathrm{active}(z)_{m} = z_{0,m} \frac{1 + \mathrm{active}(s)_m}{1 - \mathrm{active}(s)_m}
+            \mathrm{active}(z)_{m} = \frac{z_{0,m}^* + z_{0,m} \mathrm{active}(s)_m}{1 - \mathrm{active}(s)_m}
 
-        where :math:`z_{0,m}` is the characteristic impedance and
+        For pseudo and traveling waves:
+
+        .. math::
+
+            \mathrm{active}(z)_{m} = z_{0,m} \frac{1 + \mathrm{active}(s)_m}{1 - \mathrm{active}(s)_m}
+
+        where :math:`z_{0,m}` is the port impedance, and
         :math:`\mathrm{active}(s)_m` the active S-parameter of port :math:`m`.
 
         Parameters
@@ -4838,19 +4845,26 @@ class Network:
             y_active : active Y-parameters
             vswr_active : active VSWR
         """
-        return s2z_active(self.s, self.z0, a)
+        return s2z_active(self.s, self.z0, a, s_def=self.s_def)
 
     def y_active(self, a: np.ndarray) -> np.ndarray:
         r"""
         Return the active Y-parameters of the network for a defined wave excitation a.
 
-        The active Y-parameters are defined by:
+        The active Y-parameters depend on the S-parameter definition.
+        For power waves:
 
         .. math::
 
-           \mathrm{active}(y)_{m} = y_{0,m} \frac{1 - \mathrm{active}(s)_m}{1 + \mathrm{active}(s)_m}
+            \mathrm{active}(y)_{m} = \frac{1 - \mathrm{active}(s)_m}{z_{0,m}^* + z_{0,m} \mathrm{active}(s)_m}
 
-        where :math:`y_{0,m}` is the characteristic admittance and
+        For pseudo and traveling waves:
+
+        .. math::
+
+            \mathrm{active}(y)_{m} = y_{0,m} \frac{1 - \mathrm{active}(s)_m}{1 + \mathrm{active}(s)_m}
+
+        where :math:`z_{0,m}` is the port impedance and :math:`y_{0,m} = 1/z_{0,m}`, and
         :math:`\mathrm{active}(s)_m` the active S-parameter of port :math:`m`.
 
         Parameters
@@ -4869,7 +4883,7 @@ class Network:
             z_active : active Z-parameters
             vswr_active : active VSWR
         """
-        return s2y_active(self.s, self.z0, a)
+        return s2y_active(self.s, self.z0, a, s_def=self.s_def)
 
     def vswr_active(self, a: np.ndarray) -> np.ndarray:
         r"""
@@ -9227,17 +9241,24 @@ def s2s_active(s: np.ndarray, a:np.ndarray) -> np.ndarray:
     s_act = np.einsum('fmi,i,m->fm', s, a, np.reciprocal(a))
     return s_act  # shape : (n_freqs, n_ports)
 
-def s2z_active(s: np.ndarray, z0: NumberLike, a: np.ndarray) -> np.ndarray:
+def s2z_active(s: np.ndarray, z0: NumberLike, a: np.ndarray, s_def: SdefT = S_DEF_DEFAULT) -> np.ndarray:
     r"""
     Return the active Z-parameters for a defined wave excitation a.
 
-    The active Z-parameters are defined by:
+    The active Z-parameters depend on the S-parameter definition.
+    For power waves:
+
+    .. math::
+
+        \mathrm{active}(z)_{m} = \frac{z_{0,m}^* + z_{0,m} \mathrm{active}(s)_m}{1 - \mathrm{active}(s)_m}
+
+    For pseudo and traveling waves:
 
     .. math::
 
         \mathrm{active}(z)_{m} = z_{0,m} \frac{1 + \mathrm{active}(s)_m}{1 - \mathrm{active}(s)_m}
 
-    where :math:`z_{0,m}` is the characteristic impedance and
+    where :math:`z_{0,m}` is the port impedance, and
     :math:`\mathrm{active}(s)_m` the active S-parameter of port :math:`m`.
 
     Parameters
@@ -9249,7 +9270,11 @@ def s2z_active(s: np.ndarray, z0: NumberLike, a: np.ndarray) -> np.ndarray:
         port impedances.
 
     a : complex array of shape (n_ports)
-        forward wave complex amplitude
+        forward wave complex amplitude, in the definition given by `s_def`
+
+    s_def : str, optional
+        S-parameter definition of `s` and `a`: 'power' (default), 'pseudo' or 'traveling'.
+        The definitions differ only for complex port impedances.
 
     Returns
     -------
@@ -9267,20 +9292,32 @@ def s2z_active(s: np.ndarray, z0: NumberLike, a: np.ndarray) -> np.ndarray:
     nfreqs, nports, nports = s.shape
     z0 = fix_z0_shape(z0, nfreqs, nports)
     s_act = s2s_active(s, a)
-    z_act = np.einsum('fp,fp,fp->fp', z0, 1 + s_act, np.reciprocal(1 - s_act))
+    if s_def == 'power':
+        z_act = (z0.conj() + z0 * s_act) / (1 - s_act)
+    elif s_def in ('pseudo', 'traveling'):
+        z_act = z0 * (1 + s_act) / (1 - s_act)
+    else:
+        raise ValueError(f'Unknown s_def: {s_def}')
     return z_act
 
-def s2y_active(s: np.ndarray, z0: NumberLike, a: np.ndarray) -> np.ndarray:
+def s2y_active(s: np.ndarray, z0: NumberLike, a: np.ndarray, s_def: SdefT = S_DEF_DEFAULT) -> np.ndarray:
     r"""
     Return the active Y-parameters for a defined wave excitation a.
 
-    The active Y-parameters are defined by:
+    The active Y-parameters depend on the S-parameter definition.
+    For power waves:
+
+    .. math::
+
+        \mathrm{active}(y)_{m} = \frac{1 - \mathrm{active}(s)_m}{z_{0,m}^* + z_{0,m} \mathrm{active}(s)_m}
+
+    For pseudo and traveling waves:
 
     .. math::
 
         \mathrm{active}(y)_{m} = y_{0,m} \frac{1 - \mathrm{active}(s)_m}{1 + \mathrm{active}(s)_m}
 
-    where :math:`y_{0,m}` is the characteristic admittance and
+    where :math:`z_{0,m}` is the port impedance and :math:`y_{0,m} = 1/z_{0,m}`, and
     :math:`\mathrm{active}(s)_m` the active S-parameter of port :math:`m`.
 
     Parameters
@@ -9292,7 +9329,11 @@ def s2y_active(s: np.ndarray, z0: NumberLike, a: np.ndarray) -> np.ndarray:
         port impedances.
 
     a : complex array of shape (n_ports)
-        forward wave complex amplitude
+        forward wave complex amplitude, in the definition given by `s_def`
+
+    s_def : str, optional
+        S-parameter definition of `s` and `a`: 'power' (default), 'pseudo' or 'traveling'.
+        The definitions differ only for complex port impedances.
 
     Returns
     -------
@@ -9308,7 +9349,12 @@ def s2y_active(s: np.ndarray, z0: NumberLike, a: np.ndarray) -> np.ndarray:
     nfreqs, nports, nports = s.shape
     z0 = fix_z0_shape(z0, nfreqs, nports)
     s_act = s2s_active(s, a)
-    y_act = np.einsum('fp,fp,fp->fp', np.reciprocal(z0), 1 - s_act, np.reciprocal(1 + s_act))
+    if s_def == 'power':
+        y_act = (1 - s_act) / (z0.conj() + z0 * s_act)
+    elif s_def in ('pseudo', 'traveling'):
+        y_act = (1 - s_act) / (z0 * (1 + s_act))
+    else:
+        raise ValueError(f'Unknown s_def: {s_def}')
     return y_act
 
 def s2vswr_active(s: np.ndarray, a: np.ndarray) -> np.ndarray:

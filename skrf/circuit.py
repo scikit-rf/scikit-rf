@@ -1549,13 +1549,20 @@ class Circuit:
         r"""
         Return the "active" Z-parameters of the circuit's network for a defined wave excitation a.
 
-        The "active" Z-parameters are defined by:
+        The active Z-parameters depend on the S-parameter definition.
+        For power waves:
+
+        .. math::
+
+            \mathrm{active}(z)_{m} = \frac{z_{0,m}^* + z_{0,m} \mathrm{active}(s)_m}{1 - \mathrm{active}(s)_m}
+
+        For pseudo and traveling waves:
 
         .. math::
 
             \mathrm{active}(z)_{m} = z_{0,m} \frac{1 + \mathrm{active}(s)_m}{1 - \mathrm{active}(s)_m}
 
-        where :math:`z_{0,m}` is the characteristic impedance and
+        where :math:`z_{0,m}` is the port impedance, and
         :math:`\mathrm{active}(s)_m` the active S-parameter of port :math:`m`.
 
         Parameters
@@ -1580,13 +1587,20 @@ class Circuit:
         r"""
         Return the "active" Y-parameters of the circuit's network for a defined wave excitation a.
 
-        The "active" Y-parameters are defined by:
+        The active Y-parameters depend on the S-parameter definition.
+        For power waves:
+
+        .. math::
+
+            \mathrm{active}(y)_{m} = \frac{1 - \mathrm{active}(s)_m}{z_{0,m}^* + z_{0,m} \mathrm{active}(s)_m}
+
+        For pseudo and traveling waves:
 
         .. math::
 
             \mathrm{active}(y)_{m} = y_{0,m} \frac{1 - \mathrm{active}(s)_m}{1 + \mathrm{active}(s)_m}
 
-        where :math:`y_{0,m}` is the characteristic admittance and
+        where :math:`z_{0,m}` is the port impedance and :math:`y_{0,m} = 1/z_{0,m}`, and
         :math:`\mathrm{active}(s)_m` the active S-parameter of port :math:`m`.
 
         Parameters

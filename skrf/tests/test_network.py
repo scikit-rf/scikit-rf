@@ -3119,6 +3119,45 @@ class NetworkTestCase(unittest.TestCase):
         # s_act should be equal to s22 if a = [0,1]
         np.testing.assert_array_almost_equal(self.ntwk1.s_active([0, 1])[:,1], s_ref[:,1,1])
 
+    def test_z_y_active_complex_z0(self):
+        """
+        Compare the active Z and Y-parameters with V/I of a network where
+        each port is driven by a voltage source behind its port impedance.
+        """
+        rng = np.random.default_rng(1576)
+        nf, n = 4, 3
+        def rand(*shape):
+            return rng.random(shape) + 1j * (rng.random(shape) - 0.5)
+
+        z = 100 * (rand(nf, n, n) + n * np.eye(n))
+        z0 = 100 * rand(nf, n) + 10
+        a = rand(n)
+        # open circuit voltage of each source for an incident wave a
+        sources = {
+            'power': 2 * np.sqrt(z0.real) * a,
+            'pseudo': 2 * np.abs(z0) / np.sqrt(z0.real) * a,
+            'traveling': 2 * np.sqrt(z0) * a,
+        }
+        for s_def, v_source in sources.items():
+            i = np.linalg.solve(z + z0[:, :, None] * np.eye(n), v_source[..., None])
+            v = (z @ i)[..., 0]
+            i = i[..., 0]
+            ntwk = rf.Network(frequency=rf.Frequency(1, 2, nf, 'GHz'), z0=z0, s_def=s_def,
+                              s=rf.network.z2s(z, z0, s_def=s_def))
+            np.testing.assert_allclose(ntwk.z_active(a), v / i, rtol=1e-12)
+            np.testing.assert_allclose(ntwk.y_active(a), i / v, rtol=1e-12)
+            np.testing.assert_allclose(rf.network.s2z_active(ntwk.s, z0, a, s_def=s_def), v / i, rtol=1e-12)
+            np.testing.assert_allclose(rf.network.s2y_active(ntwk.s, z0, a, s_def=s_def), i / v, rtol=1e-12)
+
+        for func in (rf.network.s2z_active, rf.network.s2y_active):
+            with self.assertRaises(ValueError):
+                func(ntwk.s, z0, a, s_def='unknown')
+
+    def test_y_active_integer_z0(self):
+        s = np.array([[[0.5 + 0j]]])
+        for s_def in ['power', 'pseudo', 'traveling']:
+            np.testing.assert_allclose(rf.network.s2y_active(s, 50, [1], s_def=s_def), 1 / 150)
+
     def test_vswr_active(self):
         """
         Test the active vswr-parameters of a 2-ports network
