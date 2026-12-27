@@ -1555,7 +1555,7 @@ class Media(ABC):
         rac = self.frequency.w * L / qt
         r1 = np.sqrt(rdc**2 + rac**2)
 
-        return self.inductor(L=L, **kwargs) ** self.resistor(R=r1)
+        return self.inductor(L=L, **kwargs) ** self.resistor(R=r1, **kwargs)
 
     def attenuator(self, s21: NumberLike, db: bool = True, d: Number = 0,
                    unit: str = 'deg', name: str = '', **kwargs) -> Network:
