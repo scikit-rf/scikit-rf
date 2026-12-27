@@ -21,7 +21,7 @@ collect_ignore = ["skrf/notebook"]
 # Files that the examples can read, and the files in the repository that they are copies of.
 COPIED_FILES = {
     **dict.fromkeys(
-        ["DUT.s2p", "my_file.s2p", "my_ntwk.s2p", "myfile.s2p", "network.s2p", "ntwk1.s2p", "ntwkA.s2p", "ntwkB.s2p"],
+        ["my_file.s2p", "my_ntwk.s2p", "myfile.s2p", "network.s2p", "ntwk1.s2p", "ntwkA.s2p", "ntwkB.s2p"],
         "data/ntwk1.s2p",
     ),
     "2xthru.s2p": "calibration/tests/deembed/s2xthru.s2p",
