@@ -539,6 +539,24 @@ class DefinedGammaZ0TestCase(unittest.TestCase):
         ABCD[:,0,1] = Z
         assert_array_almost_equal(ABCD, ntwk.a)
 
+    def test_inductor_q_port_impedance(self):
+        """The series inductor and its loss resistance share the requested reference."""
+        f_0 = 1e9
+        L = 1e-9
+        q_factor = 30.
+        z0 = 75.
+        self.dummy_media.frequency = Frequency(1, 1, 1, unit='GHz')
+        ntwk = self.dummy_media.inductor_q(L=L, f_0=f_0, q_factor=q_factor, z0=z0)
+
+        # At the reference frequency the series resistance is X_L / Q.
+        x_l = 2 * np.pi * f_0 * L
+        z = x_l / q_factor + 1j * x_l
+        reflection = z / (2 * z0 + z)
+        transmission = 2 * z0 / (2 * z0 + z)
+        np.testing.assert_allclose(ntwk.z0, [[z0, z0]])
+        np.testing.assert_allclose(ntwk.s[0], [[reflection, transmission],
+                                               [transmission, reflection]])
+
     def test_attenuator(self):
         """
         Test the naming of the network. When circuit is used to connect a
