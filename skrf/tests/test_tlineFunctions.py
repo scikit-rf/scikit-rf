@@ -210,6 +210,26 @@ class TestVoltageCurrentPropagation(unittest.TestCase):
         assert_almost_equal(v2, -v1)
         assert_almost_equal(i2, -i1)
 
+    def test_scalar_theta_per_frequency_inputs(self):
+        """A single quarter wavelength applies to each impedance."""
+        v1 = array([1., 2.])
+        i1 = array([0.02, 0.01])
+        z0 = array([50., 75.])
+        for inputs in ((v1, i1, z0), (v1.tolist(), i1.tolist(), z0.tolist())):
+            v2, i2 = tlFuncs.voltage_current_propagation(*inputs, theta=1j*pi/2)
+            assert_allclose(v2, -1j * z0 * i1, atol=1e-14)
+            assert_allclose(i2, -1j * v1 / z0, atol=1e-14)
+
+    def test_matched_lines_broadcast_over_lengths(self):
+        """On a matched line only the forward wave propagates."""
+        z0 = array([[50.], [75.]])
+        theta = array([0., 0.1 + 0.5j, 0.2 + 1j])
+        v2, i2 = tlFuncs.voltage_current_propagation(1., 1/z0, z0, theta)
+
+        expected = np.broadcast_to(np.exp(-theta), (2, 3))
+        assert_allclose(v2, expected)
+        assert_allclose(i2, expected / z0)
+
     def test_2d_theta_per_frequency_inputs(self):
         """
         Propagate (nfreqs,) voltage, current and z0 on a (nfreqs, ntheta) electrical length,
