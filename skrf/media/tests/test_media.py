@@ -550,6 +550,17 @@ class DefinedGammaZ0TestCase(unittest.TestCase):
                                                 name = name)
         self.assertEqual(name, skrf_ntwk.name)
 
+    def test_attenuator_port_impedance(self):
+        """The matched section of the attenuator shares the line's port impedance."""
+        z0 = 75.
+        self.dummy_media.frequency = Frequency(1, 1, 1, unit='GHz')
+        ntwk = self.dummy_media.attenuator(-3, d=90, unit='deg', z0=z0)
+
+        np.testing.assert_allclose(ntwk.z0, [[z0, z0]])
+        # An ideal matched attenuator transmits the requested attenuation and reflects nothing.
+        np.testing.assert_allclose(ntwk.s[:, 0, 0], 0, atol=1e-12)
+        np.testing.assert_allclose(np.abs(ntwk.s[:, 1, 0]), 10**(-3 / 20))
+
     def test_lossless_mismatch(self):
         """
         Test the naming of the network. When circuit is used to connect a
