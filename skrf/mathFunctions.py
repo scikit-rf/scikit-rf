@@ -939,7 +939,7 @@ def flatten_c_mat(s: NumberLike, order: str = 'F'):
     order : string, optional
         either 'F' or 'C', for the order of flattening
     """
-    return complex2Scalar(s.flatten(order='F'))
+    return complex2Scalar(s.flatten(order=order))
 
 
 _global_rng = np.random.default_rng()
