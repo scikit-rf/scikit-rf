@@ -45,7 +45,7 @@ from typing import Literal
 
 import numpy as np
 
-from ..constants import FREQ_UNITS, S_DEF_HFSS_DEFAULT, S_DEFINITIONS, SparamFormatT
+from ..constants import FREQ_UNITS, S_DEF_DEFAULT, S_DEF_HFSS_DEFAULT, S_DEFINITIONS, SparamFormatT
 from ..network import Network
 from ..util import get_fid
 
@@ -697,7 +697,7 @@ class Touchstone:
 
             func_name = f"{self.parameter}2s"
             from .. import network
-            self.s: np.ndarray = getattr(network, func_name)(self.s, self.z0)
+            self.s: np.ndarray = getattr(network, func_name)(self.s, self.z0, self.s_def or S_DEF_DEFAULT)
 
 
         # multiplier from the frequency unit
