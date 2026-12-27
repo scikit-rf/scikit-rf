@@ -3898,6 +3898,11 @@ class Network:
         if not only_z0:
             self.s[:, to_ports, :] = self.s[:, from_ports, :]  # renumber rows
             self.s[:, :, to_ports] = self.s[:, :, from_ports]  # renumber columns
+            # A subnetwork may store modes as a list, and copy_from can leave them empty.
+            if len(self.port_modes) == self.nports:
+                modes = np.array(self.port_modes)
+                modes[to_ports] = modes[from_ports]
+                self.port_modes = modes
         self.z0[:, to_ports] = self.z0[:, from_ports]
         if self.port_names is not None:
             _port_names = np.array(self.port_names)
