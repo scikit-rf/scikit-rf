@@ -1023,7 +1023,7 @@ def voltage_current_propagation(v1: NumberLike, i1: NumberLike, z0: NumberLike, 
     """
     Voltages and currents calculated on electrical length theta of a transmission line.
 
-    Give voltage v2 and current i1 at theta, given voltage v1
+    Give voltage v2 and current i2 at theta, given voltage v1
     and current i1 at theta=0 and given characteristic parameters gamma and z0.
 
     ::
@@ -1047,38 +1047,38 @@ def voltage_current_propagation(v1: NumberLike, i1: NumberLike, z0: NumberLike, 
         total voltage at z=0
     i1 : array-like (nfreqs,)
         total current at z=0, directed toward the transmission line
-    z0: array-like (nfreqs,)
+    z0 : array-like (nfreqs,)
         characteristic impedance
-    theta : number or array-like (nfreq, ntheta)
+    theta : number or array-like (nfreqs, ntheta)
         electrical length of the line (may be complex).
 
-    Return
-    ------
-    v2 : array-like (nfreqs, ntheta)
-        total voltage at z=d
-    i2 : array-like (nfreqs, ndtheta
-        total current at z=d, directed outward the transmission line
+    Returns
+    -------
+    v2 : array-like
+        Total voltage at z=d.
+    i2 : array-like
+        Total current at z=d, directed outward from the transmission line.
+
+    Notes
+    -----
+    A scalar ``theta`` applies to all frequencies. For a two-dimensional
+    ``theta``, one-dimensional inputs of length ``nfreqs`` are aligned with
+    the frequency axis before broadcasting.
     """
-    # outer product by broadcasting of the electrical length
-    # theta = gamma[:, np.newaxis] * d  # (nbfreqs x nbd)
+    v1, i1, z0 = np.asarray(v1), np.asarray(i1), np.asarray(z0)
     if np.ndim(theta) == 2:
         # align 1-D (nfreqs,) inputs with the frequency axis of theta (nfreqs, ntheta),
         # which NumPy broadcasting would otherwise align with the last (ntheta) axis
         nfreqs = np.shape(theta)[0]
         v1, i1, z0 = (x[:, np.newaxis] if x.ndim == 1 and len(x) == nfreqs else x
-                      for x in (np.asarray(v1), np.asarray(i1), np.asarray(z0)))
-    # ABCD parameters of a transmission line (gamma, z0)
-    A = np.cosh(theta)
-    B = z0*np.sinh(theta)
-    C = np.sinh(theta)/z0
-    D = np.cosh(theta)
-    # transpose and de-transpose operations are necessary
-    # for linalg.inv to inverse square matrices
-    ABCD = np.array([[A, B],[C, D]]).transpose()
-    inv_ABCD = np.linalg.inv(ABCD).transpose()
+                      for x in (v1, i1, z0))
 
-    v2 = inv_ABCD[0,0] * v1 + inv_ABCD[0,1] * i1
-    i2 = inv_ABCD[1,0] * v1 + inv_ABCD[1,1] * i1
+    # The line's ABCD matrix has unit determinant. Apply its inverse
+    # elementwise so theta and z0 can broadcast to a common shape.
+    ch = np.cosh(theta)
+    sh = np.sinh(theta)
+    v2 = ch * v1 - z0 * sh * i1
+    i2 = ch * i1 - sh / z0 * v1
     return v2, i2
 
 
