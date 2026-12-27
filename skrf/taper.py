@@ -354,7 +354,7 @@ class Klopfenstein(Taper1D):
             log_ratio = log(stop / start) / 2
             a = arccosh(1 / rmax)
             log_value = log(start * stop) / 2 + log_ratio / cosh(a) * (
-                a * a * self._phi(2 * z / length, a) + heaviside(z - length / 2, 1) + heaviside(z + length / 2, 1) - 1
+                a * a * self._phi(2 * z / length, a) + heaviside(z - length / 2, 0) + heaviside(z + length / 2, 1) - 1
             )
             return exp(log_value)
 
