@@ -225,6 +225,13 @@ class TestUnitConversions(unittest.TestCase):
         x = mFuncs.rsolve(A, B)
         np.testing.assert_allclose(x @ A, B)
 
+    def test_flatten_c_mat(self):
+        s = np.array([[1+2j, 3+4j], [5+6j, 7+8j]])
+
+        # column by column is the default
+        assert_equal(mFuncs.flatten_c_mat(s), [1, 2, 5, 6, 3, 4, 7, 8])
+        assert_equal(mFuncs.flatten_c_mat(s, order='C'), [1, 2, 3, 4, 5, 6, 7, 8])
+
     def test_nudge_eig(self):
         A = np.zeros((3, 2, 2))
         cond_A = np.linalg.cond(A)
