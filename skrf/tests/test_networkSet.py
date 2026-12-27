@@ -180,6 +180,14 @@ class NetworkSetTestCase(unittest.TestCase):
         ns_unsorted.sort(key=lambda x: x.dummy)  # dummy -> 10, 40, 100
         self.assertEqual(ns_unsorted, NetworkSet([self.ntwk2, self.ntwk3, self.ntwk1]))
 
+    def test_rand(self):
+        members = [self.ntwk1, self.ntwk2, self.ntwk3]
+        ns = NetworkSet(members)
+        self.assertIn(ns.rand(), members)
+        sample = ns.rand(50, rng=np.random.default_rng(0))
+        self.assertEqual(len(sample), 50)
+        self.assertEqual({n.name for n in sample}, {n.name for n in members})
+
     def test_filter(self):
         """
         Test the `filter` method.
