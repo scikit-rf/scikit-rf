@@ -1240,6 +1240,9 @@ class VectorFitting:
                 fit_ij = self.get_model_response(i, j, self.network.f)
                 error_mean_squared += np.mean(np.square(np.abs(nw_ij - fit_ij)))
 
+        # mean over all evaluated responses, not only over the frequencies
+        error_mean_squared /= len(list_i) * len(list_j)
+
         return np.sqrt(error_mean_squared)
 
     def _get_ABCDE(self) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
