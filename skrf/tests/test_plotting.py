@@ -15,6 +15,16 @@ if "matplotlib" not in sys.modules:
     pytest.skip(allow_module_level=True)
 
 
+@pytest.fixture(autouse=True)
+def close_figures():
+    """Close all matplotlib figures after each test in test_plotting.py."""
+    if "matplotlib" not in sys.modules:
+        yield
+        return
+    yield
+    mpl.pyplot.close('all')
+
+
 @pytest.fixture(params=rf.Network.PRIMARY_PROPERTIES)
 def primary_properties(request):
     return request.param
