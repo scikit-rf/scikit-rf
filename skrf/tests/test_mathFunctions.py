@@ -301,6 +301,14 @@ class TestPsd2TimeDomain(unittest.TestCase):
         assert_almost_equal(t, t_rect)
         assert_almost_equal(s, s_ref)
 
+    def test_impulse_delay_on_ifft_grid(self):
+        # Three one-sided samples including DC give five time bins.
+        f = np.array([0., 1e9, 2e9])
+        delay = 0.2e-9
+        t, s = mFuncs.psd2TimeDomain(f, np.exp(-2j * pi * f * delay), windowType='rect')
+        np.testing.assert_allclose(t[np.argmax(s)], delay)
+        np.testing.assert_allclose(np.diff(t), delay)
+
     def test_impulse_position(self):
         # a flat spectrum is an impulse at t = 0
         t, s = mFuncs.psd2TimeDomain(self.f, np.ones(len(self.f)), windowType='rect')

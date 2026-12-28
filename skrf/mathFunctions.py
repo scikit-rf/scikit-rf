@@ -1038,8 +1038,7 @@ def psd2TimeDomain(f: np.ndarray, y: np.ndarray, windowType: str = 'hamming'):
 
     # do the transform
     df = abs(f[1]-f[0])
-    T = 1./df
-    timeVector = np.linspace(-T/2.,T/2,2*len(f)-1)
+    timeVector = np.fft.fftshift(np.fft.fftfreq(len(spectrum), d=df))
     signalVector = np.fft.fftshift(np.fft.ifft(np.fft.ifftshift(spectrum)))
 
     #the imaginary part of this signal should be from fft errors only,
