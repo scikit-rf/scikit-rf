@@ -4220,7 +4220,7 @@ class IEEEP370_SE_ZC_2xThru(IEEEP370):
             self.flag_DC = True
             f = f[1:]
             s = s[1:]
-            sfix_dut_fix = Network(frequency = Frequency.from_f(f, 'Hz'), s = s)
+            sfix_dut_fix = Network(frequency = Frequency.from_f(f, 'Hz'), s = s, z0 = sfix_dut_fix.z0[1:])
             s2xthru.interpolate_self(Frequency.from_f(f, 'Hz'))
 
         # check for bad frequency vector

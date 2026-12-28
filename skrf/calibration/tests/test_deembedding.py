@@ -12,6 +12,7 @@ from skrf.calibration.deembedding import (
     IEEEP370_TD_QM,
     AdmittanceCancel,
     IEEEP370_MM_NZC_2xThru,
+    IEEEP370_MM_ZC_2xThru,
     IEEEP370_SE_NZC_2xThru,
     IEEEP370_SE_ZC_2xThru,
     ImpedanceCancel,
@@ -458,6 +459,39 @@ class DeembeddingTestCase(unittest.TestCase):
         # too much tolerance here allowed as for now
         il_phase = np.angle(residuals.s[:, 1, 0]) * 180/np.pi
         self.assertTrue(np.max(np.abs(il_phase)) <= 2.0, 'residual IL Phase')
+
+    def test_IEEEP370_ZC_2xThru_with_dc_reference_impedance(self):
+        """
+        Test IEEEP370_SE_ZC_2xThru and IEEEP370_MM_ZC_2xThru with a dc point.
+
+        The dc point must not reset the reference impedance of the fixtures to
+        50 ohm, neither for single-ended data with another reference impedance
+        nor for the 100 ohm and 25 ohm modes of 50 ohm mixed-mode data.
+        De-embedding has to return the known line between the fixtures.
+        """
+        freq = rf.Frequency(0, 20, 501, 'GHz')
+        gamma = 0.35 * np.sqrt(freq.f / 1e9) * (1 + 1j) + 2j * pi * freq.f * 1.95 / c
+
+        def line(z0_line, z0_port, d):
+            m = rf.media.DefinedGammaZ0(frequency = freq, z0_port = z0_port, z0 = z0_line, gamma = gamma)
+            return m.line(d, 'm')
+
+        def pair(ntwk):
+            return concat_ports([ntwk, ntwk], port_order = 'second')
+
+        fix_100, dut_100 = line(102, 100, 0.05), line(80, 100, 0.03)
+        fix_50, dut_50 = pair(line(51, 50, 0.05)), pair(line(40, 50, 0.03))
+
+        for method, fix, dut, z0 in [(IEEEP370_SE_ZC_2xThru, fix_100, dut_100, 100),
+                                     (IEEEP370_MM_ZC_2xThru, fix_50, dut_50, 50)]:
+            fdf = fix ** dut ** fix
+            with pytest.warns(RuntimeWarning, match = "DC point detected"):
+                dm = method(dummy_2xthru = fix ** fix, dummy_fix_dut_fix = fdf, z0 = z0,
+                            leadin = 0, NRP_enable = False)
+            deembedded = dm.deembed(fdf)
+            np.testing.assert_allclose(deembedded.z0, z0)
+            # up to 16 GHz, because the method is less accurate at the end of the band
+            np.testing.assert_allclose(deembedded.s[:401], dut.s[:401], atol = 0.02)
 
     def test_IEEEP370_SE_ZC_2xThru_with_interpolation(self):
         """
