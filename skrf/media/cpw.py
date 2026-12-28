@@ -537,6 +537,9 @@ def ellipa(k: NumberLike):
     K'(k) = K(sqrt(1 - k**2)). :func:`scipy.special.ellipkm1` computes it
     without cancellation for a small modulus `k`.
 
+    Closed-form approximations of this ratio first appeared in [#]_. More
+    accurate expressions can be found in the above article and in [#]_.
+
     Parameters
     ----------
     k : number or array-like
@@ -546,6 +549,14 @@ def ellipa(k: NumberLike):
     -------
     r : number or :class:`numpy.ndarray`
         K(k)/K'(k)
+
+    References
+    ----------
+    .. [#] Hilberg, W., "From Approximations to Exact Relations for
+       Characteristic Impedances," IEEE Trans. MTT, May 1969.
+    .. [#] Abbott, J. T., "Modeling the Capacitive Behavior of Coplanar
+       Striplines and Coplanar Waveguides using Simple Functions",
+       Rochester Institute of Technology, Rochester, New York, June 2011.
     """
     # scipy takes the parameter m = k**2, not the modulus k
     m = k * k
