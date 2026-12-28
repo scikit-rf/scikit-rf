@@ -1972,6 +1972,12 @@ class NetworkTestCase(unittest.TestCase):
                 np.testing.assert_allclose(t2s(s2t(ntwk.s)), ntwk.s)
         np.testing.assert_allclose(t2s(s2t(self.Fix.s)), self.Fix.s)
 
+    def test_s2t_t2s_match_single_points(self):
+        s = self.rng.normal(size=(7, 4, 4)) + 1j * self.rng.normal(size=(7, 4, 4))
+        for convert in (s2t, t2s):
+            expected = np.concatenate([convert(point[None]) for point in s])
+            np.testing.assert_allclose(convert(s), expected)
+
     def test_multiport_conversions(self):
         #Converting to other format and back to S-parameters should return the original network
         for ports in range(3, 6):
