@@ -82,6 +82,15 @@ def test_network_zarr(network, tmp_path):
     assert_networks_equal(read_zarr(tmp_path / 'dut.zarr'), network)
 
 
+def test_network_transposed_ports(network, tmp_path):
+    # Swapping m and n preserves the shape but reverses the transmission terms.
+    ds = to_xarray(network).transpose('f_hz', 'n', 'm', 'port')
+    np.testing.assert_array_equal(ds['s'].sel(m=2, n=1), network.s[:, 1, 0])
+    assert_networks_equal(from_xarray(ds), network)
+    write_zarr(tmp_path / 'transposed.zarr', ds)
+    assert_networks_equal(read_zarr(tmp_path / 'transposed.zarr'), network)
+
+
 def test_network_overwrite(network, tmp_path):
     write_zarr(tmp_path / 'dut.zarr', rf.data.ring_slot)
     write_zarr(tmp_path / 'dut.zarr', network)
@@ -170,6 +179,15 @@ def test_networkset_noise(noisy, tmp_path):
     ns = NetworkSet([noisy, noisy.copy()])
     write_zarr(tmp_path / 'set.zarr', ns)
     for a, b in zip(read_zarr(tmp_path / 'set.zarr').ntwk_set, ns.ntwk_set):
+        assert_networks_equal(a, b)
+
+
+def test_networkset_transposed_dimensions(noisy):
+    other = noisy.copy()
+    other.s = 0.5 * other.s
+    ns = NetworkSet([noisy, other])
+    result = from_xarray(to_xarray(ns).transpose())
+    for a, b in zip(result.ntwk_set, ns.ntwk_set, strict=True):
         assert_networks_equal(a, b)
 
 
@@ -287,6 +305,7 @@ def test_circuit_noise(noisy, tmp_path):
     circuit = Circuit([[(port1, 0), (noisy, 0)], [(noisy, 1), (port2, 0)]], temperature=290.0)
     write_zarr(tmp_path / 'circuit.zarr', circuit)
     assert_circuits_equal(read_zarr(tmp_path / 'circuit.zarr'), circuit)
+    assert_circuits_equal(from_xarray(to_xarray(circuit).transpose()), circuit)
 
 
 def test_circuit_port_network(frequency):
