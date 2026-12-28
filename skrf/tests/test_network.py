@@ -592,8 +592,25 @@ class NetworkTestCase(unittest.TestCase):
                 for t_span in ((1e-9, 0), (0, 0), (0, np.nan)):
                     with self.assertRaisesRegex(ValueError, "t_span"):
                         getattr(dut_dc, name)(t_span=t_span)
+                for n in (0, 1):
+                    with self.assertRaisesRegex(ValueError, "n must be at least 2"):
+                        getattr(dut_dc, name)(t_span=(0, 1e-9), n=n)
                 with self.assertRaises(NotImplementedError):
                     getattr(nonlinear, name)(t_span=(0, 1e-9))
+
+    def test_time_zoom_step_response_period(self):
+        """The zoomed step response is limited to half a period on both sides of zero."""
+        dut_dc = self.ntwk1.extrapolate_to_dc().s11
+        half = 0.5 / dut_dc.frequency.step
+        for t_span in ((-1.01 * half, 0), (0, 1.01 * half)):
+            with self.assertRaisesRegex(ValueError, "half a period"):
+                dut_dc.step_response(t_span=t_span)
+            # the impulse response is periodic, so it has no such limit
+            dut_dc.impulse_response(t_span=t_span)
+
+        # the limits themselves are allowed, also if they are rounded up
+        dut_dc.step_response(t_span=(-half, half))
+        dut_dc.step_response(t_span=(np.nextafter(-half, -1), np.nextafter(half, 1)))
 
     def test_zoom_ifft(self):
         """Compare zoom_ifft with the sum it stands for."""
@@ -605,6 +622,9 @@ class NetworkTestCase(unittest.TestCase):
 
         y = rf.time.zoom_ifft(x, t_span, n, step)
         np.testing.assert_allclose(y, np.einsum("ti,i...->t...", phase, x) / 40, rtol=0, atol=1e-13)
+
+        with self.assertRaisesRegex(ValueError, "n must be at least 2"):
+            rf.time.zoom_ifft(x, t_span, 1, step)
 
         y = rf.time.zoom_ifft(x, t_span, n, step, onesided=True)
         phase[:, 1:] *= 2

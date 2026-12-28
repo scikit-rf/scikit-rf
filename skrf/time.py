@@ -518,7 +518,7 @@ def zoom_ifft(x: np.ndarray, t_span: tuple[float, float], n: int, step: float, o
     t_span : tuple of float
         First and last time of the output, in seconds.
     n : int
-        Number of time points. Both ends of `t_span` are included.
+        Number of time points, at least 2. Both ends of `t_span` are included.
     step : float
         Frequency step in Hz.
     onesided : bool
@@ -540,6 +540,9 @@ def zoom_ifft(x: np.ndarray, t_span: tuple[float, float], n: int, step: float, o
         IEEE Transactions on Audio and Electroacoustics, vol. 17, no. 2, pp. 86-92, June 1969.
 
     """
+    if n < 2:
+        raise ValueError("n must be at least 2, because both ends of t_span are included")
+
     start, stop = t_span
     # zoom_fft uses exp(-j...), so negative times give the inverse transform
     y = scipy.signal.zoom_fft(x, [-start, -stop], m=n, fs=1 / step, endpoint=True, axis=0)

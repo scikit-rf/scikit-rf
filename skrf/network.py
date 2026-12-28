@@ -4748,7 +4748,8 @@ class Network:
                 First and last time of the output in seconds, to zoom in on a part of the response.
                 `n` is then the number of points in this span, and `pad` can't be used.
                 Zooming gives more points, but doesn't separate reflections that are closer together
-                than the bandwidth allows. Stay within half a period, `0.5 / self.frequency.step`, of zero.
+                than the bandwidth allows. Both times must be within half a period,
+                `0.5 / self.frequency.step`, of zero.
                 If None, the whole period is returned. (Default is None)
 
         Returns
@@ -4783,6 +4784,10 @@ class Network:
 
         if t_span is not None:
             t = self._t_zoomed(t_span, pad=pad, n=n, bandpass=False)
+            # leave room for rounding, the full response can start at exactly minus half a period
+            if np.max(np.abs(t_span)) * self.frequency.step > 0.5 * (1 + 1e-9):
+                raise ValueError("t_span must be within half a period, 0.5 / frequency.step, of zero")
+
             w = self if window is None else self.windowed(window=window, normalize=False, center_to_dc=True)
 
             # The step response is the trapezoidal sum of the N = 2m - 1 point impulse response, from its
