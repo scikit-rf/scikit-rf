@@ -178,3 +178,17 @@ def test_plot_reciprocity_labels(method):
     getattr(ntwk, method)(label="mine")
     lines = mpl.pyplot.gca().get_lines()
     assert [line.get_label() for line in lines] == ["mine"] * 3
+
+@pytest.mark.parametrize("method", ["plot_passivity", "plot_reciprocity", "plot_reciprocity2", "plot_s_error"])
+def test_metric_plots_use_given_axes(ntwk1_dc: rf.Network, method: str):
+    _, (given, current) = mpl.pyplot.subplots(1, 2)
+    mpl.pyplot.sca(current)
+
+    args = [ntwk1_dc] if method == "plot_s_error" else []
+    getattr(ntwk1_dc, method)(*args, ax=given)
+
+    assert given.lines
+    assert given.get_legend() is not None
+    assert not current.lines
+    assert current.get_legend() is None
+    assert current.get_ylabel() == ""

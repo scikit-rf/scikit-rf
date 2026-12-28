@@ -997,7 +997,8 @@ def plot(netw: Network, *args, **kw):
     return netw.frequency.plot(*args, **kw)
 
 
-def plot_passivity(netw: Network, port=None, label_prefix=None, **kwargs):
+@axes_kwarg
+def plot_passivity(netw: Network, port=None, label_prefix=None, *, ax: Axes = None, **kwargs):
     """
     Plot dB(diag(passivity metric)) vs frequency.
 
@@ -1025,15 +1026,16 @@ def plot_passivity(netw: Network, port=None, label_prefix=None, **kwargs):
         else:
             label = label_prefix + ', port %i' % (k + 1)
         netw.frequency.plot(mf.complex_2_db(netw.passivity[:, k, k]),
-                            label=label,
+                            label=label, ax=ax,
                             **kwargs)
 
-    plt.legend()
+    ax.legend()
     if plt.isinteractive():
         plt.draw()
 
 
-def plot_reciprocity(netw: Network, db=False, *args, **kwargs):
+@axes_kwarg
+def plot_reciprocity(netw: Network, db=False, *args, ax: Axes = None, **kwargs):
     """
     Plot reciprocity metric.
 
@@ -1049,14 +1051,15 @@ def plot_reciprocity(netw: Network, db=False, *args, **kwargs):
                 plot_kwargs = {'label': f"ports {netw._fmt_trace_name(m, n)}", **kwargs}
                 y = netw.reciprocity[:, m, n].flatten()
                 y = mf.complex_2_db(y) if db else np.abs(y)
-                netw.frequency.plot(y, *args, **plot_kwargs)
+                netw.frequency.plot(y, *args, ax=ax, **plot_kwargs)
 
-    plt.legend()
+    ax.legend()
     if plt.isinteractive():
         plt.draw()
 
 
-def plot_reciprocity2(netw: Network, db=False, *args, **kwargs):
+@axes_kwarg
+def plot_reciprocity2(netw: Network, db=False, *args, ax: Axes = None, **kwargs):
     """
     Plot reciprocity metric #2.
 
@@ -1082,16 +1085,17 @@ def plot_reciprocity2(netw: Network, db=False, *args, **kwargs):
                 y = netw.reciprocity2[:, m, n].flatten()
                 if db:
                     y = mf.complex_2_db(y)
-                netw.frequency.plot(y, *args, **plot_kwargs)
+                netw.frequency.plot(y, *args, ax=ax, **plot_kwargs)
 
-    plt.legend()
+    ax.legend()
     if plt.isinteractive():
         plt.draw()
 
 
+@axes_kwarg
 def plot_s_error(netw: Network, other: Network,
                  error_function: ErrorFunctionsT = "average_l2_norm",
-                 db: bool = False, *args, **kwargs):
+                 db: bool = False, *args, ax: Axes = None, **kwargs):
     r"""
     Plot the s-parameter error between two networks vs frequency.
 
@@ -1127,10 +1131,10 @@ def plot_s_error(netw: Network, other: Network,
     if 'label' not in kwargs:
         kwargs['label'] = f"{name_a} vs {name_b} ({error_function})"
 
-    netw.frequency.plot(error, *args, **kwargs)
+    netw.frequency.plot(error, *args, ax=ax, **kwargs)
 
-    plt.ylabel(f"{'dB ' if db else ''}s-parameter error ({error_function})")
-    plt.legend()
+    ax.set_ylabel(f"{'dB ' if db else ''}s-parameter error ({error_function})")
+    ax.legend()
     if plt.isinteractive():
         plt.draw()
 
