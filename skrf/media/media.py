@@ -1589,10 +1589,13 @@ class Media(ABC):
         if db:
             s21 = mf.db_2_magnitude(s21)
 
-        result = self.match(nports=2)
+        line = self.line(d=d, unit=unit, **kwargs)
+        # The matched section must share the line's port impedance, otherwise cascading
+        # the two networks mixes reference impedances and gives non-physical S-parameters.
+        result = self.match(nports=2, z0=line.z0)
         result.s[:, 0, 1] = s21
         result.s[:, 1, 0] = s21
-        result = result ** self.line(d=d, unit=unit, **kwargs)
+        result = result ** line
         result.name = name
         return result
 
