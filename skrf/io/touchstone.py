@@ -648,7 +648,8 @@ class Touchstone:
             index_flat = np.ravel_multi_index(index, (state.rank, state.rank))
             self.s[:, index_flat] = s_flat
 
-        if state.rank == 2 and state.two_port_order_legacy:
+        # Triangular data has only one transmission term. Mirror it from the supplied triangle.
+        if state.rank == 2 and state.matrix_format == "full" and state.two_port_order_legacy:
             self.s = np.transpose(self.s.reshape((-1, state.rank, state.rank)), axes=(0, 2, 1))
         else:
             self.s = self.s.reshape((-1, state.rank, state.rank))

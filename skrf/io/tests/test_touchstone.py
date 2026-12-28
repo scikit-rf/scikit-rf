@@ -12,6 +12,28 @@ from skrf.constants import S_DEFINITIONS
 from skrf.io.touchstone import Touchstone, hfss_touchstone_2_media, read_zipped_touchstones
 
 
+@pytest.mark.parametrize("matrix_format", ["Lower", "Upper"])
+def test_two_port_triangular_matrix(matrix_format):
+    stream = io.StringIO(
+        "[Version] 2.0\n"
+        "# GHz S RI R 50\n"
+        "[Number of Ports] 2\n"
+        "[Two-Port Data Order] 21_12\n"
+        "[Number of Frequencies] 2\n"
+        f"[Matrix Format] {matrix_format}\n"
+        "[Network Data]\n"
+        "1 0.1 0 0.7 -0.2 0.3 0\n"
+        "2 0.2 0 0.4 0.5 0.1 0\n"
+        "[End]\n"
+    )
+    stream.name = "reciprocal.ts"
+
+    np.testing.assert_allclose(Touchstone(stream).s, [
+        [[0.1, 0.7-0.2j], [0.7-0.2j, 0.3]],
+        [[0.2, 0.4+0.5j], [0.4+0.5j, 0.1]],
+    ])
+
+
 @pytest.mark.parametrize("noise_frequencies", [[76], [76, 77]])
 def test_legacy_noise_at_last_network_frequency(noise_frequencies):
     stream = io.StringIO(
