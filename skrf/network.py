@@ -1046,13 +1046,16 @@ class Network:
         # unpickling an old Network would leave it shadowed and lost
         if 'port_names' in state:
             state['_port_names'] = state.pop('port_names')
-        # the same for port_modes, which did not exist before 1.0
+        if isinstance(state.get('_port_names'), np.ndarray):  # from connect() before 2.1
+            state['_port_names'] = state['_port_names'].tolist()
+        # the same for port_modes
         if 'port_modes' in state:
             state['_port_modes'] = state.pop('port_modes')
-        state.setdefault('_port_modes', np.array([]))
         state.setdefault('params', None)  # since 0.21
         state.setdefault('_ext_attrs', {})  # since 1.1
         self.__dict__.update(state)
+        if np.size(state.get('_port_modes', [])) == 0:  # port_modes did not exist before 0.31
+            self.port_modes = np.array(["S"] * self.nports)
 
     def attribute(self, prop_name: PrimaryPropertiesT, conversion: ComponentFuncT) -> np.ndarray:
         prop = getattr(self, prop_name)
