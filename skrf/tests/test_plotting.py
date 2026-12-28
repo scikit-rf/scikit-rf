@@ -136,3 +136,17 @@ def test_shade_bands():
     _, ax = plt.subplots()
     rf.plotting.shade_bands([1, 2, 4], y_range=(0, 1), alpha=.2)
     assert len(ax.collections) == 2
+
+@pytest.mark.parametrize("nports", [1, 2])
+def test_frequency_plot_uses_given_axes(nports: int):
+    freq = rf.Frequency(1, 10, 11, "GHz")
+    y = np.ones((11, 2, 2)) if nports == 2 else np.ones(11)
+    _, (given, current) = mpl.pyplot.subplots(1, 2)
+    mpl.pyplot.sca(current)
+
+    freq.plot(y, ax=given)
+
+    assert len(given.lines) == nports**2
+    assert given.get_xlabel() == "Frequency (GHz)"
+    assert not current.lines
+    assert current.get_xlabel() == ""
