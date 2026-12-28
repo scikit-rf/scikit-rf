@@ -2544,17 +2544,31 @@ class NetworkTestCase(unittest.TestCase):
         a.se2gmm(2)
         state = a.__dict__.copy()
         port_modes = state.pop('_port_modes')
+        state['port_names'] = state.pop('_port_names')  # a plain attribute before 2.1
         del state['_ext_attrs']  # since version 1.1
         del state['params']  # since version 0.21
 
-        # port_modes was a plain attribute in 1.0 and 1.1, and did not exist before
+        # port_modes was a plain attribute at first, and did not exist before
         for old_attributes, expected in (({'port_modes': port_modes}, ['D', 'D', 'C', 'C']),
-                                         ({}, ['S', 'S', 'S', 'S'])):
+                                         ({}, ['S', 'S', 'S', 'S']),
+                                         ({'_port_modes': np.array([])}, ['S', 'S', 'S', 'S'])):
             b = rf.Network.__new__(rf.Network)
             b.__setstate__({**state, **old_attributes})
 
-            self.assertEqual(list(b[0:2].port_modes), expected)
+            for ntwk in (b, b.copy(), b[0:2]):
+                self.assertEqual(list(ntwk.port_modes), expected)
             self.assertEqual(b.copy(), a)
+            self.assertIsNone(b.port_names)
+
+    def test_port_names_from_old_pickle(self):
+        # connect() could make an array of the port names in versions 1.6 to 2.0,
+        # and 2.3 saves it as _port_names if it has read such a file
+        for key in ('port_names', '_port_names'):
+            a = rf.Network(f=[1], s=np.zeros((1, 2, 2)), z0=50)
+            a.__setstate__({**a.__dict__, key: np.array(['in', 'out'])})
+
+            self.assertEqual(a.port_names, ['in', 'out'])
+            self.assertIn('! Port[2] = out', a.write_touchstone('a', return_string=True))
 
     def test_write_touchstone_text_not_in_latin1(self):
         for text, encoding in (('width 5 µm', 'latin-1'), ('50 Ω line', 'utf-8')):
