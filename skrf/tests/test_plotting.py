@@ -160,3 +160,21 @@ def test_frequency_plot_uses_given_axes(nports: int):
     assert given.get_xlabel() == "Frequency (GHz)"
     assert not current.lines
     assert current.get_xlabel() == ""
+
+
+@pytest.mark.parametrize("method", ["plot_reciprocity", "plot_reciprocity2"])
+def test_plot_reciprocity_labels(method):
+    """Each pair of ports gets its own label."""
+    freq = rf.Frequency(1, 2, 3, unit="GHz")
+    rng = np.random.default_rng(0)
+    ntwk = rf.Network(frequency=freq, s=rng.uniform(0.1, 0.3, (3, 3, 3)))
+
+    getattr(ntwk, method)()
+    lines = mpl.pyplot.gca().get_lines()
+    assert [line.get_label() for line in lines] == ["ports 21", "ports 31", "ports 32"]
+
+    # a label given by the user is kept
+    mpl.pyplot.figure()
+    getattr(ntwk, method)(label="mine")
+    lines = mpl.pyplot.gca().get_lines()
+    assert [line.get_label() for line in lines] == ["mine"] * 3
