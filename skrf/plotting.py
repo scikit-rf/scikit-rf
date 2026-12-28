@@ -1046,11 +1046,10 @@ def plot_reciprocity(netw: Network, db=False, *args, **kwargs):
     for m in range(netw.nports):
         for n in range(netw.nports):
             if m > n:
-                if 'label' not in kwargs.keys():
-                    kwargs['label'] = f"ports {netw._fmt_trace_name(m, n)}"
+                plot_kwargs = {'label': f"ports {netw._fmt_trace_name(m, n)}", **kwargs}
                 y = netw.reciprocity[:, m, n].flatten()
                 y = mf.complex_2_db(y) if db else np.abs(y)
-                netw.frequency.plot(y, *args, **kwargs)
+                netw.frequency.plot(y, *args, **plot_kwargs)
 
     plt.legend()
     if plt.isinteractive():
@@ -1079,12 +1078,11 @@ def plot_reciprocity2(netw: Network, db=False, *args, **kwargs):
     for m in range(netw.nports):
         for n in range(netw.nports):
             if m > n:
-                if 'label' not in kwargs.keys():
-                    kwargs['label'] = f"ports {netw._fmt_trace_name(m, n)}"
+                plot_kwargs = {'label': f"ports {netw._fmt_trace_name(m, n)}", **kwargs}
                 y = netw.reciprocity2[:, m, n].flatten()
                 if db:
                     y = mf.complex_2_db(y)
-                netw.frequency.plot(y, *args, **kwargs)
+                netw.frequency.plot(y, *args, **plot_kwargs)
 
     plt.legend()
     if plt.isinteractive():
