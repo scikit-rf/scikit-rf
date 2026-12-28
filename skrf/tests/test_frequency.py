@@ -186,6 +186,17 @@ class FrequencyTestCase(unittest.TestCase):
             self.assertListEqual(inv, [2])
             self.assertTrue(np.allclose(freq.f, [1, 2]))
 
+    def test_drop_non_monotonic_increasing_empty(self):
+        freq = rf.Frequency.from_f([], unit="Hz")
+        self.assertEqual(freq.drop_non_monotonic_increasing(), [])
+        self.assertEqual(freq.npoints, 0)
+
+    def test_drop_non_monotonic_increasing_large_start(self):
+        # Subtracting one Hz rounds back to the first frequency.
+        freq = rf.Frequency.from_f([1e17, 2e17], unit="Hz")
+        self.assertEqual(freq.drop_non_monotonic_increasing(), [])
+        np.testing.assert_array_equal(freq.f, [1e17, 2e17])
+
     def test_drop_non_monotonic_increasing_after_step_back(self):
         with self.assertWarns(InvalidFrequencyWarning):
             freq = rf.Frequency.from_f([1, 2, 5, 3, 4, 6], unit="Hz")
