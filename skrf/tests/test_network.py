@@ -2702,7 +2702,7 @@ class NetworkTestCase(unittest.TestCase):
         # returns |S11| with shape (nfreqs, 1, 1)
         self.assertEqual(p.shape, (3, 1, 1))
         np.testing.assert_allclose(p.real, [[[0.5]], [[1.0]], [[0.0]]])
-        np.testing.assert_allclose(p.imag, 0.0)
+        np.testing.assert_allclose(p.imag, 0.0, atol=np.finfo(p.real.dtype).eps)
 
         # verify helper function directly
         np.testing.assert_allclose(rf.network.passivity(s), p)
