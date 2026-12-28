@@ -192,6 +192,10 @@ class NetworkSet:
         except (TypeError, KeyError):  # .params is None or has other keys
             self.coords = None
 
+        self.__add_methods()
+
+    def __add_methods(self) -> None:
+        """Add the dynamically generated properties and methods to the class."""
         # create list of network properties, which we use to dynamically
         # create a statistical properties of this set
         network_property_list = [k+'_'+l \
@@ -230,6 +234,10 @@ class NetworkSet:
         # dims is a view of the keys of params, which cannot be pickled
         state['dims'] = dict.fromkeys(state.get('dims', ()))
         return state
+
+    def __setstate__(self, state: dict) -> None:
+        self.__dict__.update(state)
+        self.__add_methods()  # pickle does not call __init__
 
     @classmethod
     def from_zip(cls, zip_file_name: str | Path, sort_filenames: bool = True, *args, **kwargs):
