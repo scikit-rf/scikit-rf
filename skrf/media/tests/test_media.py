@@ -1064,5 +1064,80 @@ class DefinedGammaZ0_s_def(unittest.TestCase):
         np.testing.assert_allclose(thru_pseudo.s, mismatch_pseudo.s, rtol=1e-3)
         np.testing.assert_allclose(thru_power.s, mismatch_power.s, rtol=1e-3)
 
+    def test_short_complex_z0_variants(self):
+        """Test Media.short with normalized, string, and per-port complex z0."""
+        freq = Frequency(1, 5, 5, unit='GHz')
+        m = DefinedGammaZ0(frequency=freq, gamma=0.5 + 10j, z0=50 + 10j)
+
+        # Normalized and string z0 should resolve against media.z0 before computing power-wave short
+        for short_ntwk in (
+            m.short(z0='2', s_def='power'),
+            m.short(z0=2, z0_norm=True, s_def='power'),
+        ):
+            np.testing.assert_allclose(short_ntwk.z0[:, 0], 100 + 20j)
+            np.testing.assert_allclose(short_ntwk.s_traveling[:, 0, 0], -1.0, atol=1e-12)
+            np.testing.assert_allclose(short_ntwk.z[:, 0, 0], 0.0, atol=1e-12)
+
+        # Multi-port short with unequal complex port impedances
+        z0_ports = [50 + 10j, 75 - 15j]
+        short_2p = m.short(nports=2, z0=z0_ports, s_def='power')
+        np.testing.assert_allclose(
+            short_2p.s[:, [0, 1], [0, 1]],
+            -np.conjugate(short_2p.z0) / short_2p.z0,
+            atol=1e-12,
+        )
+        np.testing.assert_allclose(short_2p.s[:, 0, 1], 0.0, atol=1e-12)
+        np.testing.assert_allclose(short_2p.s[:, 1, 0], 0.0, atol=1e-12)
+        np.testing.assert_allclose(short_2p.z, 0.0, atol=1e-12)
+
+    def test_delay_short_and_shunt_delay_short_complex_z0(self):
+        """Test delay_short and shunt_delay_short match analytical Z0*tanh(gamma*d) for complex z0."""
+        freq = Frequency(1, 5, 5, unit='GHz')
+        gamma = 0.5 + 1j * 2 * np.pi * freq.f / 1.5e8
+        length_m = 10e-3
+
+        media_cases = [
+            DefinedGammaZ0(frequency=freq, gamma=gamma, z0=50 + 10j),
+            DefinedGammaZ0(frequency=freq, gamma=gamma, z0=75.0, z0_port=50 + 10j),
+        ]
+
+        for m in media_cases:
+            z_expected = m.z0 * np.tanh(m.gamma * length_m)
+            abcd_expected = np.zeros((len(freq), 2, 2), dtype=complex)
+            abcd_expected[:, 0, 0] = 1.0
+            abcd_expected[:, 1, 1] = 1.0
+            abcd_expected[:, 1, 0] = 1.0 / z_expected
+
+            for s_def in ('power', 'pseudo', 'traveling'):
+                ds = m.delay_short(10, 'mm', s_def=s_def, name='ds_test')
+                self.assertEqual(ds.name, 'ds_test')
+                self.assertEqual(ds.s_def, s_def)
+                np.testing.assert_allclose(ds.z[:, 0, 0], z_expected, rtol=1e-10, atol=1e-10)
+
+                shunt_ds = m.shunt_delay_short(10, 'mm', s_def=s_def, name='shunt_ds_test')
+                self.assertEqual(shunt_ds.name, 'shunt_ds_test')
+                np.testing.assert_allclose(shunt_ds.a, abcd_expected, rtol=1e-10, atol=1e-10)
+
+        # String z0 override on complex media
+        m_complex = media_cases[0]
+        ds_str = m_complex.delay_short(10, 'mm', z0='2', s_def='power')
+        np.testing.assert_allclose(
+            ds_str.z[:, 0, 0],
+            (2 * m_complex.z0) * np.tanh(m_complex.gamma * length_m),
+            rtol=1e-10,
+            atol=1e-10,
+        )
+
+        # Realistic lossy microstrip line (inherently complex z0 with z0_port=None)
+        from skrf.media import MLine
+        mline = MLine(frequency=freq, w=1e-3, h=0.5e-3, ep_r=4.4, tand=0.02, rho=1.7e-8)
+        ds_mline = mline.delay_short(10, 'mm', s_def='power')
+        np.testing.assert_allclose(
+            ds_mline.z[:, 0, 0],
+            mline.z0 * np.tanh(mline.gamma * length_m),
+            rtol=1e-10,
+            atol=1e-10,
+        )
+
 if __name__ == '__main__':
     unittest.main()
