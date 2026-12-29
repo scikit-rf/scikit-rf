@@ -270,6 +270,32 @@ class MLineTestCase(unittest.TestCase):
             axs2[1, 1].get_legend().remove()
             fig2.tight_layout()
 
+    def test_wheeler_thickness(self):
+        """
+        Test the Wheeler model on narrow and thick lines, where the strip
+        thickness correction matters most.
+
+        The references are computed with the quasi-static analysis of qucsator.
+        """
+        freq = Frequency(10, 10, 1, 'GHz')
+
+        # w, h, t, ep_r, and the expected zl_eff, ep_reff, w_eff
+        refs = [
+            (100e-6, 1600e-6, 35e-6, 4.4, 160.7501, 2.898985, 133.2993e-6),
+            (35e-6, 1600e-6, 35e-6, 4.4, 187.4365, 2.870223, 64.14133e-6),
+            (10e-6, 250e-6, 5e-6, 9.8, 122.8888, 5.848921, 14.07251e-6),
+        ]
+
+        for w, h, t, ep_r, zl_eff, ep_reff, w_eff in refs:
+            with self.subTest(w=w, h=h, t=t, ep_r=ep_r):
+                mline = MLine(frequency = freq, z0_port = 50.,
+                              w = w, h = h, t = t, ep_r = ep_r,
+                              model = 'wheeler', disp = 'schneider',
+                              diel = 'frequencyinvariant')
+                np.testing.assert_allclose(mline.zl_eff, zl_eff, rtol=1e-5)
+                np.testing.assert_allclose(mline.ep_reff, ep_reff, rtol=1e-5)
+                np.testing.assert_allclose(mline.w_eff, w_eff, rtol=1e-5)
+
     def test_alpha_warning(self):
         """
         Test if warns when t < 3 * skin_depth
