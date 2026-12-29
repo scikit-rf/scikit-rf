@@ -1,3 +1,4 @@
+import io
 import os
 import unittest
 
@@ -161,6 +162,27 @@ class CitiTestCase(unittest.TestCase):
         self.assertEqual(len(ns_4p), 3)
         self.assertEqual(len(ns_4p[0]), 51)
         self.assertEqual(ns_4p.coords['Cm'], [9e-16, 8e-16, 7e-16])
+
+    def test_segment_list(self):
+        """ Test if the frequencies are read from a segment list, as written by HP network analyzers """
+        file = io.StringIO("""CITIFILE A.01.00
+#NA VERSION HP8722ES.07.74: Oct 30, 2002
+NAME DATA
+VAR FREQ MAG 3
+DATA S[1,1] RI
+DATA S[2,1] RI
+DATA S[1,2] RI
+DATA S[2,2] RI
+SEG_LIST_BEGIN
+SEG 50000000 4500000000 3
+SEG_LIST_END
+""" + "".join(f"BEGIN\n{n}E-1,1E-1\n{n}E-1,2E-1\n{n}E-1,3E-1\nEND\n" for n in (1, 2, 3, 4)))
+        file.name = "thru.cti"
+
+        ntwk, = Citi(file).networks
+        np.testing.assert_allclose(ntwk.f, [50e6, 2275e6, 4500e6])
+        np.testing.assert_allclose(ntwk.s.imag, np.array([0.1, 0.2, 0.3])[:, None, None] * np.ones((2, 2)))
+        np.testing.assert_allclose(ntwk.s[0].real, [[0.1, 0.3], [0.2, 0.4]])
 
 suite = unittest.TestLoader().loadTestsFromTestCase(CitiTestCase)
 unittest.TextTestRunner(verbosity=2).run(suite)

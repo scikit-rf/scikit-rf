@@ -179,6 +179,13 @@ class Citi:
 
                 self._params[cur_name]['values'] = np.array(_param_values, dtype=float)
 
+            if line.strip().upper().startswith('SEG_LIST_BEGIN'):
+                # The values are given as one linear segment. Example:
+                # SEG 1000000000 4000000000 10
+                cur_name = params_list.pop(0)
+                _, start, stop, nb_points = lines.pop(0).split()
+                self._params[cur_name]['values'] = np.linspace(float(start), float(stop), int(nb_points))
+
             if line.upper().startswith('BEGIN'):
                 _data_values = []
                 cur_name = data_list.pop(0)
