@@ -1044,7 +1044,7 @@ class NetworkTestCase(unittest.TestCase):
         freq = rf.Frequency(1, 3, 5, unit='GHz')
         ntwk = rf.Network(frequency=freq, name='p', z0=50 + 20j, s_def='pseudo',
                           s=self.rng.random((5, 2, 2)))
-        ntwk.set_noise_a(freq, nfmin_db=1, gamma_opt=0.1, rn=10)
+        ntwk.set_noise_a(freq, nfmin_db=[1, 2, 3, 4, 5], gamma_opt=0.1, rn=10)
 
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, 'p.ntwk')
@@ -1053,15 +1053,39 @@ class NetworkTestCase(unittest.TestCase):
             self.assertEqual(rf.Network(path, s_def='traveling').s_def, 'traveling')
         self.assertEqual(read.s_def, 'pseudo')
         np.testing.assert_allclose(read.z, ntwk.z)
-        np.testing.assert_allclose(read.nfmin_db, ntwk.nfmin_db)
+        np.testing.assert_allclose(read.nfmin_db, [1, 2, 3, 4, 5])
+
+    def test_other_attributes_pickle_roundtrip(self):
+        """Reading a pickled Network must keep what Network.copy keeps, and how its noise is interpolated."""
+        freq = rf.Frequency(1, 3, 5, unit='GHz')
+        ntwk = rf.Network(frequency=freq, name='p', s=self.rng.random((5, 2, 2)), comments='a comment',
+                          params={'temperature': 25}, noise_interp_kind='nearest', noise_fill_value=0.)
+        ntwk.port_modes = np.array(['D', 'C'])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, 'p.ntwk')
+            ntwk.write(path)
+            read = rf.Network(path)
+            other = rf.Network(path, params={'voltage': 5}, comments='new', noise_interp_kind='cubic',
+                               noise_fill_value=1.)
+        self.assertEqual(list(read.port_modes), ['D', 'C'])
+        self.assertEqual(read.comments, 'a comment')
+        self.assertEqual(read.params, {'temperature': 25})
+        for n in (read, ntwk.copy(), ntwk.copy_subset(np.arange(3))):
+            self.assertEqual((n.noise_interp_kind, n.noise_fill_value), ('nearest', 0.))
+        # an explicit argument wins
+        self.assertEqual((other.params, other.comments), ({'voltage': 5}, 'new'))
+        self.assertEqual((other.noise_interp_kind, other.noise_fill_value), ('cubic', 1.))
 
     def test_unpickle_without_s_def_and_noise(self):
         """Networks pickled before these attributes existed can still be read."""
         state = self.ntwk1.__dict__.copy()
-        for attr in ('s_def', 'noise', 'noise_freq'):
+        for attr in ('s_def', 'noise', 'noise_freq', 'noise_interp_kind', 'noise_fill_value', 'comments'):
             del state[attr]
         old = rf.Network.__new__(rf.Network)
         old.__setstate__(state)
+        self.assertIsNone(old.noise)
+        self.assertEqual((old.s_def, old.noise_interp_kind), (self.ntwk1.s_def, 'linear'))
         ntwk = rf.Network()
         ntwk.copy_from(old)
         self.assertEqual(ntwk, self.ntwk1)
