@@ -1123,7 +1123,7 @@ class Qfactor:
             )  # https://resolver.caltech.edu/CaltechETD:etd-06092008-235549
             # For this type of resonator, critical coupling occurs for cal_diam = 0.5.
         else:
-            raise ValueError("Unknown resonance type {self.res_type}")
+            raise ValueError(f"Unknown resonance type {self.res_type}")
 
         return Q0
 

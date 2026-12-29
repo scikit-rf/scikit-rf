@@ -197,7 +197,7 @@ class DelimitedStrValidator(Validator):
 
     def validate_input(self, arg: Sequence) -> str:
         if not all(isinstance(x, self.dtype) for x in arg):
-            raise ValidationError("All elements must be of type {self.dtype}.")
+            raise ValidationError(f"All elements must be of type {self.dtype}.")
 
         return self.sep.join(str(x) for x in arg)
 
