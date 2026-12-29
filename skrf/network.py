@@ -7640,16 +7640,15 @@ def s2s(s: NumberLike, z0: NumberLike, s_def_new: SdefT, s_def_old: SdefT):
     Convert scattering parameters to scattering parameters with different
     definition.
 
-    Calculates port voltages and currents using the old definition and
-    then calculates the incoming and reflected waves from the voltages
-    using the new S-parameter definition.
+    Converts the incident and reflected waves directly using the
+    normalization and reference impedance at each port.
 
     Only has effect if z0 has at least one complex impedance port.
 
     Parameters
     ----------
     s : complex array-like
-        impedance parameters
+        scattering parameters
     z0 : complex array-like or number
         port impedances
     s_def_new : str -> s_def : can be: 'power', 'pseudo' or 'traveling'
@@ -7691,55 +7690,30 @@ def s2s(s: NumberLike, z0: NumberLike, s_def_new: SdefT, s_def_old: SdefT):
 
     s = np.asarray(s, dtype=complex)
 
-    # Calculate port voltages and currents using the old s_def.
-    F, G = np.zeros_like(s), np.zeros_like(s)
-    if s_def_old == 'power':
-        np.einsum('ijj->ij', F)[...] = 1.0/(np.sqrt(z0.real))
-        np.einsum('ijj->ij', G)[...] = z0
-        Id = np.eye(s.shape[1], dtype=complex)
-        v = F @ (G.conjugate() + G @ s)
-        i = F @ (Id - s)
-    elif s_def_old == 'pseudo':
-        np.einsum('ijj->ij', F)[...] = abs(z0)/np.sqrt(z0.real)
-        np.einsum('ijj->ij', G)[...] = abs(z0)/(z0*np.sqrt(z0.real))
-        Id = np.eye(s.shape[1], dtype=complex)
-        v = F @ (Id + s)
-        i = G @ (Id - s)
-    elif s_def_old == 'traveling':
-        np.einsum('ijj->ij', F)[...] = np.sqrt(z0)
-        np.einsum('ijj->ij', G)[...] = 1/(np.sqrt(z0))
-        Id = np.eye(s.shape[1], dtype=complex)
-        v = F @ (Id + s)
-        i = G @ (Id - s)
-    else:
-        raise ValueError(f'Unknown s_def: {s_def_old}')
+    z0 = np.asarray(z0, dtype=complex)
 
-    # Calculate a and b waves from the voltages and currents.
-    F, G = np.zeros_like(s), np.zeros_like(s)
-    if s_def_new == 'power':
-        np.einsum('ijj->ij', F)[...] = 1/(2*np.sqrt(z0.real))
-        np.einsum('ijj->ij', G)[...] = z0
-        a = F @ (v + G @ i)
-        b = F @ (v - G.conjugate() @ i)
-    elif s_def_new == 'pseudo':
-        np.einsum('ijj->ij', F)[...] = np.sqrt(z0.real)/(2*abs(z0))
-        np.einsum('ijj->ij', G)[...] = z0
-        a = F @ (v + G @ i)
-        b = F @ (v - G @ i)
-    elif s_def_new == 'traveling':
-        np.einsum('ijj->ij', F)[...] = 1/(np.sqrt(z0))
-        np.einsum('ijj->ij', G)[...] = z0
-        a = F @ (v + G @ i)
-        b = F @ (v - G @ i)
-    else:
-        raise ValueError(f'Unknown s_def: {s_def_old}')
+    # Each definition has a = (V + z0*I)/(2*k) and b = a - d*I/k.
+    def wave_factors(s_def):
+        if s_def == 'power':
+            return np.sqrt(z0.real), z0.real
+        if s_def == 'pseudo':
+            return np.abs(z0) / np.sqrt(z0.real), z0
+        if s_def == 'traveling':
+            return np.sqrt(z0), z0
+        raise ValueError(f'Unknown s_def: {s_def}')
 
-    # New S-parameter matrix from a and b waves.
-    s_new = np.zeros_like(s)
-    for n in range(nports):
-        for m in range(nports):
-            s_new[:, m, n] = b[:, m, n] / a[:, n, n]
+    k_old, d_old = wave_factors(s_def_old)
+    k_new, d_new = wave_factors(s_def_new)
 
+    # Eliminate I using the old waves. The incident wave contributes only
+    # to the diagonal, while the reflected wave scales each row of S.
+    s_new = (d_new / d_old)[:, :, None] * s
+    np.einsum('ijj->ij', s_new)[...] += (d_old - d_new) / d_old
+
+    # Normalize outgoing waves by row and incoming waves by column.
+    scale = k_old / k_new
+    s_new *= scale[:, :, None]
+    s_new /= scale[:, None, :]
     return s_new
 
 def z2s(z: NumberLike, z0:NumberLike = 50, s_def: SdefT = S_DEF_DEFAULT) -> np.ndarray:
