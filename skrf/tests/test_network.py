@@ -2600,6 +2600,22 @@ class NetworkTestCase(unittest.TestCase):
         self.assertTrue(c.write_touchstone('c', return_string=True, skrf_comment=False).startswith('#'))
 
     # Network classifiers
+    def test_reciprocity_sweep(self):
+        s = np.array([[[0, 3j], [4, 0]], [[0, 1j], [1j, 0]]])
+        ntwk = rf.Network(f=[1, 2], f_unit='GHz', s=s.copy())
+        result = ntwk.reciprocity
+        np.testing.assert_array_equal(result, [[[0, 5], [5, 0]], [[0, 0], [0, 0]]])
+        np.testing.assert_array_equal(ntwk.s, s)
+        self.assertEqual(result.dtype, ntwk.s.dtype)
+
+    def test_reciprocity_empty_sweep(self):
+        s = np.empty((0, 2, 2), dtype=complex)
+        self.assertEqual(rf.network.reciprocity(s).shape, s.shape)
+
+    def test_reciprocity_one_port(self):
+        with self.assertRaises(ValueError):
+            rf.network.reciprocity(np.zeros((2, 1, 1), dtype=complex))
+
     def test_is_reciprocal(self):
         a = rf.Network(f=[1],
                        s=[[0, 1, 0],
