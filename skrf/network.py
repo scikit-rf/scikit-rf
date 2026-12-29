@@ -521,7 +521,9 @@ class Network:
 
         # S-param definition. Done *after* reading data,
         # where the S-param definition may have been guessed.
-        if self.s_def is None:  # not guessed
+        if s_def is not None:  # an explicit definition wins over the one in the file
+            self.s_def = s_def
+        elif self.s_def is None:  # not guessed
             self.s_def = S_DEF_DEFAULT
 
         # Check for multiple attributes
@@ -1051,6 +1053,9 @@ class Network:
         # the same for port_modes
         if 'port_modes' in state:
             state['_port_modes'] = state.pop('port_modes')
+        state.setdefault('s_def', S_DEF_DEFAULT)
+        state.setdefault('noise', None)
+        state.setdefault('noise_freq', None)
         state.setdefault('params', None)  # since 0.21
         state.setdefault('_ext_attrs', {})  # since 1.1
         self.__dict__.update(state)
@@ -2340,7 +2345,7 @@ class Network:
         >>> a.copy_from (b)
         """
         # assignment order matters here since there are checks in some setters
-        for attr in ['_s', 'frequency', '_z0', 'name', 'port_names']:
+        for attr in ['_s', 'frequency', '_z0', 'name', 'port_names', 's_def', 'noise', 'noise_freq']:
             setattr(self, attr, copy(getattr(other, attr)))
 
     def copy_subset(self, key: np.ndarray) -> Network:

@@ -1039,6 +1039,34 @@ class NetworkTestCase(unittest.TestCase):
             # rf.Network(file) goes through copy_from, which used to drop them
             self.assertEqual(rf.Network(path).port_names, ['in', 'out'])
 
+    def test_s_def_and_noise_pickle_roundtrip(self):
+        """Reading a pickled Network must keep its S-parameter definition and noise."""
+        freq = rf.Frequency(1, 3, 5, unit='GHz')
+        ntwk = rf.Network(frequency=freq, name='p', z0=50 + 20j, s_def='pseudo',
+                          s=self.rng.random((5, 2, 2)))
+        ntwk.set_noise_a(freq, nfmin_db=1, gamma_opt=0.1, rn=10)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, 'p.ntwk')
+            ntwk.write(path)
+            read = rf.Network(path)
+            self.assertEqual(rf.Network(path, s_def='traveling').s_def, 'traveling')
+        self.assertEqual(read.s_def, 'pseudo')
+        np.testing.assert_allclose(read.z, ntwk.z)
+        np.testing.assert_allclose(read.nfmin_db, ntwk.nfmin_db)
+
+    def test_unpickle_without_s_def_and_noise(self):
+        """Networks pickled before these attributes existed can still be read."""
+        state = self.ntwk1.__dict__.copy()
+        for attr in ('s_def', 'noise', 'noise_freq'):
+            del state[attr]
+        old = rf.Network.__new__(rf.Network)
+        old.__setstate__(state)
+        ntwk = rf.Network()
+        ntwk.copy_from(old)
+        self.assertEqual(ntwk, self.ntwk1)
+        self.assertFalse(ntwk.noisy)
+
     def test_port_names_are_dropped(self):
         """Operations which leave different ports must not keep their names."""
         freq = rf.Frequency(1, 3, 5, unit='GHz')
