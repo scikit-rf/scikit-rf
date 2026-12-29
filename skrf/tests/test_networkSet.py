@@ -586,6 +586,84 @@ class NetworkSetTestCase(unittest.TestCase):
             self.assertIsInstance(NetworkSet.from_citi(Path(citi_file)), NetworkSet)
 
 
+@pytest.mark.parametrize(
+    ("values", "data_type", "code"),
+    [
+        ((1, 2), "int", 0),
+        ((1.5, 2.5), "double", 1),
+        ((1.0, 2.0), "double", 1),
+        ((1, 2.5), "double", 1),
+        ((1, "text"), "string", 2),
+        ((True, False), "string", 2),
+        ((np.int64(1), np.float32(1.1)), "double", 1),
+        (("1", "2"), "int", 0),
+        (("1", "2.5"), "double", 1),
+    ],
+)
+def test_mdif_stored_param_types(tmp_path, values, data_type, code):
+    ns = NetworkSet([
+        rf.Network(f=[1], s=[0], name=str(i), params={"R": value})
+        for i, value in enumerate(values)
+    ])
+    assert ns.params_types == {"R": data_type}
+
+    path = tmp_path / "params.mdf"
+    ns.write_mdif(path, ads_compatible=False)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    written_values = [f'"{value}"' if data_type == "string" else f"{value}" for value in values]
+    assert [line for line in lines if line.startswith("VAR ")] == [
+        f"VAR R({code}) = {value}" for value in written_values
+    ]
+
+
+@pytest.mark.parametrize(
+    ("stored", "values", "code"),
+    [
+        ((1, 2), (1.5, 2.5), 1),
+        ((1.5, 2.5), (1, 2), 0),
+    ],
+)
+def test_mdif_explicit_value_types(tmp_path, stored, values, code):
+    ns = NetworkSet([
+        rf.Network(f=[1], s=[0], name=str(i), params={"R": value})
+        for i, value in enumerate(stored)
+    ])
+    path = tmp_path / "params.mdf"
+    ns.write_mdif(path, values={"R": [*values, "unused"]}, ads_compatible=False)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert [line for line in lines if line.startswith("VAR ")] == [f"VAR R({code}) = {value}" for value in values]
+
+
+@pytest.mark.parametrize("values", [None, {"name": ["1", "2.5"]}, {"name": ["1", "2.5", 3]}])
+def test_mdif_numeric_network_names(tmp_path, values):
+    ns = NetworkSet([rf.Network(f=[1], s=[0], name=name) for name in ("1", "2.5")])
+    path = tmp_path / "names.mdf"
+    ns.write_mdif(path, values=values, ads_compatible=False)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert [line for line in lines if line.startswith("VAR ")] == ['VAR name(2) = "1"', 'VAR name(2) = "2.5"']
+    assert [ntwk.params["name"] for ntwk in NetworkSet.from_mdif(path)] == ["1", "2.5"]
+
+
+@pytest.mark.parametrize("params", [None, {"R": 1}])
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        ({"values": {"name": [1.5, 2.5]}}, ["VAR name = 1.5", "VAR name = 2.5"]),
+        ({"values": {"name": [1.5, 2.5]}, "ads_compatible": False}, ["VAR name(1) = 1.5", "VAR name(1) = 2.5"]),
+        ({"values": {"label": ["low", "high"]}}, ['VAR label = "low"', 'VAR label = "high"']),
+        ({"values": {"label": ['"low"', '"high"']}}, ['VAR label = "low"', 'VAR label = "high"']),
+        ({"values": {"label": ["low", "high"]}, "data_types": {"label": "double"}},
+         ["VAR label = low", "VAR label = high"]),
+    ],
+)
+def test_mdif_explicit_values_do_not_depend_on_stored_params(tmp_path, params, kwargs, expected):
+    ns = NetworkSet([rf.Network(f=[1], s=[0], name=name, params=params) for name in "ab"])
+    path = tmp_path / "values.mdf"
+    ns.write_mdif(path, **kwargs)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert [line for line in lines if line.startswith("VAR ")] == expected
+
+
 @pytest.mark.parametrize("file_type", ["csv", "html"])
 def test_write_spreadsheet_file_type(tmp_path, monkeypatch, file_type):
     """For csv and html, each network is written to its own file, named after the network."""

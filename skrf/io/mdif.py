@@ -16,6 +16,7 @@ Mdif class and utilities
 from __future__ import annotations
 
 import io
+from collections.abc import Iterable
 from itertools import product
 from pathlib import Path
 from typing import TextIO
@@ -27,6 +28,19 @@ from ..mathFunctions import magdeg_2_reim
 from ..network import Network, y2s, z2s
 from ..networkSet import NetworkSet
 from ..util import get_fid
+
+
+def _infer_mdif_type(values: Iterable) -> str:
+    """Return the MDIF data type ("int", "double" or "string") that fits the text written for all the values."""
+    texts = [f"{value}" for value in values]
+    for convert, data_type in ((int, "int"), (float, "double")):
+        try:
+            for value in texts:
+                convert(value)
+        except ValueError:
+            continue
+        return data_type
+    return "string"
 
 
 class Mdif:
@@ -455,11 +469,13 @@ class Mdif:
         values : dictionary or None. Default is None.
             The keys of the dictionary are MDIF variables and its values are
             a list of the parameter values.
-            If None, then the values will be set to the NetworkSet names
-            and the datatypes will be set to "string".
+            If None, :attr:`~skrf.networkSet.NetworkSet.params_values` is used or,
+            if that is None, the network names (as strings by default).
         data_types: dictionary or None. Default is None.
             The keys are MDIF variables and the value are datatypes
             specified by the following strings: "int", "double", and "string"
+            If None, the types are inferred from the values that are written, except
+            that a "name" of strings stays a string if ``has_params()`` is False.
         comments: list of strings
             Comments to add to output_file.
             Each list items is a separate comment line
@@ -482,19 +498,17 @@ class Mdif:
             if ns.has_params():
                 values = ns.params_values
             else:
-                # using Network names as values
-                v = list()
-                for ntwk in ns:
-                    v.append(ntwk.name)
-
-                values = {"name": v}
+                # using Network names (->string) as values
+                values = {"name": [ntwk.name for ntwk in ns]}
+                if data_types is None:
+                    data_types = {"name": "string"}
 
         if data_types is None:
-            if ns.has_params():
-                data_types = ns.params_types
-            else:
-                # using Network names (->string)
-                data_types = {"name": "string"}
+            written = {p: [column[i] for i in range(len(ns))] for p, column in values.items()}
+            data_types = {p: _infer_mdif_type(column) for p, column in written.items()}
+            # text given as network names stays text, even if it looks like a number
+            if not ns.has_params() and all(isinstance(v, str) for v in written.get("name", [])):
+                data_types["name"] = "string"
 
         # Remove the return_string argument, as it's a required argument for this method
         kwargs.pop('return_string', None)
@@ -523,11 +537,11 @@ class Mdif:
                         data_types[p] = "double"
 
                     var_type = "" if ads_compatible else f"({dict_types[data_types[p]]})"
-                    if data_types[p] == "string":
-                        var_def_str = f'VAR {p}{var_type} = "{values[p][filenumber]}"'
-                    else:
-                        var_def_str = f"VAR {p}{var_type} = {values[p][filenumber]}"
-                    mdif.write(var_def_str + "\n")
+                    value = f"{values[p][filenumber]}"
+                    # do not quote a string twice
+                    if data_types[p] == "string" and not (len(value) > 1 and value[0] == value[-1] == '"'):
+                        value = f'"{value}"'
+                    mdif.write(f"VAR {p}{var_type} = {value}\n")
 
                 mdif.write("\nBEGIN ACDATA\n")
                 mdif.write(optionstring + "\n")
