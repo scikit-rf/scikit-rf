@@ -97,42 +97,23 @@ def read_pna_csv(filename, *args, **kwargs) -> tuple[str, str, np.ndarray]:
     """
     warn("deprecated", DeprecationWarning, stacklevel=2)
     with open(filename) as fid:
-        begin_line = -2
-        end_line = -1
-        n_END = 0
-        comments = ''
-        for k,line in enumerate(fid.readlines()):
-            if line.startswith('!'):
-                comments += line[1:]
-            elif line.startswith('BEGIN') and n_END == 0:
-                begin_line = k
-            elif line.startswith('END'):
-                if n_END == 0:
-                #first END spotted -> set end_line to read first data block only
-                    end_line = k
-                #increment n_END to allow for CR correction in genfromtxt
-                n_END += 1
-            if k == begin_line+1:
-                header = line
-        footer = k - end_line
+        lines = fid.readlines()
 
-    try:
-        data = np.genfromtxt(
-            filename,
-            delimiter = ',',
-            skip_header = begin_line + 2,
-            skip_footer = footer - (n_END-1)*2,
-            **kwargs
-            )
-    except(ValueError):
-        # carriage returns require a doubling of skiplines
-        data = np.genfromtxt(
-            filename,
-            delimiter = ',',
-            skip_header = (begin_line + 2)*2,
-            skip_footer = footer,
-            **kwargs
-            )
+    begin_line = -2
+    end_line = None
+    comments = ''
+    for k,line in enumerate(lines):
+        if line.startswith('!'):
+            comments += line[1:]
+        elif line.startswith('BEGIN') and end_line is None:
+            begin_line = k
+        elif line.startswith('END') and end_line is None:
+            #first END spotted -> set end_line to read first data block only
+            end_line = k
+        if k == begin_line+1:
+            header = line
+
+    data = np.genfromtxt(lines[begin_line+2:end_line], delimiter = ',', **kwargs)
 
     # pna uses unicode coding for degree symbol, but we dont need that
     header = header.replace('\xb0','deg').rstrip('\n').rstrip('\r')
@@ -336,37 +317,23 @@ class AgilentCSV:
             the header.
         """
         with open(self.filename) as fid:
-            begin_line = -2
-            end_line = -1
-            comments = ''
-            for k,line in enumerate(fid.readlines()):
-                if line.startswith('!'):
-                    comments += line[1:]
-                elif line.startswith('BEGIN'):
-                    begin_line = k
-                elif line.startswith('END'):
-                    end_line = k
+            lines = fid.readlines()
 
-                if k == begin_line+1:
-                    header = line
+        begin_line = -2
+        end_line = None
+        comments = ''
+        for k,line in enumerate(lines):
+            if line.startswith('!'):
+                comments += line[1:]
+            elif line.startswith('BEGIN'):
+                begin_line = k
+            elif line.startswith('END'):
+                end_line = k
 
-            footer = k - end_line
+            if k == begin_line+1:
+                header = line
 
-        try:
-            data = np.genfromtxt(
-                self.filename,
-                delimiter = ',',
-                skip_header = begin_line + 2,
-                skip_footer = footer,
-                )
-        except(ValueError):
-            # carriage returns require a doubling of skiplines
-            data = np.genfromtxt(
-                self.filename,
-                delimiter = ',',
-                skip_header = (begin_line + 2)*2,
-                skip_footer = footer,
-                )
+        data = np.genfromtxt(lines[begin_line+2:end_line], delimiter = ',')
 
         # pna uses unicode coding for degree symbol, but we dont need that
         header = header.replace('\xb0','deg').rstrip('\n').rstrip('\r')
@@ -476,7 +443,7 @@ class AgilentCSV:
 
 
         .. note::
-            Note this only works if csv is save in Real/Imaginary format for now
+            Note this only works if csv is saved in Real/Imaginary or dB/degree format
 
 
         Parameters
@@ -501,14 +468,13 @@ class AgilentCSV:
         else:
             for k in range((self.n_traces)//2):
 
-                name = names[k*2+1]
-                #print(names[k], names[k+1])
-                if 'db' in names[k].lower() and 'deg' in names[k+1].lower():
+                name, name2 = names[k*2+1], names[k*2+2]
+                if 'db' in name.lower() and 'deg' in name2.lower():
                     s = mf.dbdeg_2_reim(d[:,k*2+1], d[:,k*2+2])
-                elif 'real' in names[k].lower() and 'imag' in names[k+1].lower():
+                elif 'real' in name.lower() and 'imag' in name2.lower():
                     s = d[:,k*2+1]+1j*d[:,k*2+2]
                 else:
-                    warn(f'CSV format unrecognized in "{names[k]}" or "{names[k+1]}". '
+                    warn(f'CSV format unrecognized in "{name}" or "{name2}". '
                          'It\'s up to you to interpret the resulting network correctly.', stacklevel=2)
                     s = d[:,k*2+1]+1j*d[:,k*2+2]
 
@@ -607,7 +573,7 @@ def pna_csv_2_ntwks(filename):
 
 
     .. note::
-        Note this only works if csv is save in Real/Imaginary format for now
+        Note this only works if csv is saved in Real/Imaginary or dB/degree format
 
 
     Parameters
@@ -643,10 +609,10 @@ def pna_csv_2_ntwks(filename):
     else:
         for k in range(int((d.shape[1]-1)/2)):
             f = d[:,0]
-            name = names[k]
-            if 'db' in names[k].lower() and 'deg' in names[k+1].lower():
+            name, name2 = names[k*2+1], names[k*2+2]
+            if 'db' in name.lower() and 'deg' in name2.lower():
                 s = mf.dbdeg_2_reim(d[:,k*2+1], d[:,k*2+2])
-            elif 'real' in names[k].lower() and 'imag' in names[k+1].lower():
+            elif 'real' in name.lower() and 'imag' in name2.lower():
                 s = d[:,k*2+1]+1j*d[:,k*2+2]
             else:
                 logger.warning("csv format unrecognized. It's up to you to interpret the resultant network correctly.")
