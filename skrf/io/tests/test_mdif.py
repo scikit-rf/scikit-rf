@@ -277,6 +277,18 @@ class MdifTestCase(unittest.TestCase):
         np.testing.assert_allclose(restored.noise_freq.f, baseline.noise_freq.f)
         np.testing.assert_allclose(restored.noise, baseline.noise)
 
+    def test_names_containing_delimiters(self):
+        names = ["amp_Vg=-0.5V", "amp: cold"]
+        frequency = rf.Frequency(1, 2, 2, unit="GHz")
+        networks = [rf.Network(frequency=frequency, s=np.full((2, 2, 2), 0.1), name=n) for n in names]
+        with tempfile.TemporaryDirectory() as tempdir:
+            path = os.path.join(tempdir, "names.mdf")
+            NetworkSet(networks).write_mdif(path)
+            restored = NetworkSet.from_mdif(path)
+
+        self.assertEqual([n.name for n in restored], names)
+        self.assertEqual([n.params["name"] for n in restored], names)
+
 
 suite = unittest.TestLoader().loadTestsFromTestCase(MdifTestCase)
 unittest.TextTestRunner(verbosity=2).run(suite)

@@ -223,7 +223,7 @@ class Mdif:
 
             elif line.strip().startswith('!'):
                 if line[1:].startswith(' network name:'):
-                    ntwk_name = line.split(':')[-1].strip()
+                    ntwk_name = line.split(':', 1)[1].strip()
 
                 # Append the comments to the list of comments for that data block
                 if no_more_comments is not False:
@@ -368,7 +368,7 @@ class Mdif:
             # VAR param_name_N = Z
             if line.lower().startswith('var'):
                 # current parameter
-                param_name, param_value = (s.strip() for s in line[3:].split('='))
+                param_name, param_value = (s.strip() for s in line[3:].split('=', 1))
                 # remove the datatype "(blah)" in "varname(blah)" if any
                 param_name = param_name.split('(')[0]
                 # try to convert the value as a number
