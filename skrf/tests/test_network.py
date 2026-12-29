@@ -3286,6 +3286,22 @@ class NetworkTestCase(unittest.TestCase):
                     self.assertEqual(result.s_def, s_def)
             np.testing.assert_allclose(sub.z, expected.z)
 
+    def test_composed_networks_need_the_same_s_def(self):
+        """A Network has one wave definition, so networks with different ones can't be put together."""
+        freq = rf.Frequency(1, 2, 2, unit='GHz')
+        a, b = (rf.Network(frequency=freq, s=np.zeros((2, 2, 2)), z0=50+20j, s_def=s_def, name='p12')
+                for s_def in ('power', 'traveling'))
+        a1, b1 = a.subnetwork([0]), b.subnetwork([0])
+
+        for kwargs in ({}, {'s_def': 'power'}):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaisesRegex(ValueError, 'same s_def'):
+                    rf.network.stitch(a, b, **kwargs)
+                with self.assertRaisesRegex(ValueError, 'same s_def'):
+                    rf.network.n_oneports_2_nport([a1, a1, a1, b1], **kwargs)
+                with self.assertRaisesRegex(ValueError, 'same s_def'):
+                    rf.network.n_twoports_2_nport([a, a, b], 3, **kwargs)
+
     def test_subnetwork_port_names(self):
         """ Test that subnetwork keeps port_names property. Issue #429 """
         self.ntwk1.port_names = ['A', 'B']
