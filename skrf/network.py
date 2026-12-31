@@ -8854,11 +8854,9 @@ def reciprocity(s: np.ndarray) -> np.ndarray:
     if s.shape[-1] == 1:
         raise (ValueError('Doesn\'t exist for one ports'))
 
-    rec_mat = s.copy()
-    for f in range(len(s)):
-        rec_mat[f, :, :] = abs(s[f, :, :] - s[f, :, :].T)
-
-    return rec_mat
+    rec_mat = s - s.swapaxes(-1, -2)
+    # Reuse the difference array to keep the input dtype for complex S-parameters.
+    return np.abs(rec_mat, out=rec_mat)
 
 
 ## renormalize
