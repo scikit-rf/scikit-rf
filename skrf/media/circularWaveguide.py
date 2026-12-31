@@ -10,6 +10,8 @@ circularWaveguide (:mod:`skrf.media.circularWaveguide`)
 """
 from __future__ import annotations
 
+__lazy_modules__ = ["scipy"]  # PEP 810, no effect before Python 3.15
+
 from typing import TYPE_CHECKING
 
 import numpy as np

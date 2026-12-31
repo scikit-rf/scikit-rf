@@ -66,6 +66,8 @@ This module contains constants, numerical approximations, and unit conversions
 """
 from __future__ import annotations
 
+__lazy_modules__ = ["scipy"]  # PEP 810, no effect before Python 3.15
+
 from collections.abc import Sequence
 from numbers import Number
 from typing import Any, Literal, get_args
