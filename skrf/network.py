@@ -6392,7 +6392,7 @@ def cascade_list(l: Sequence[Network]) -> Network:
             singular = False
             for ntwk in l[1:]:
                 det = 1.0 - S[..., 1, 1] * ntwk.s[..., 0, 0]
-                if np.allclose(det, 0.0):
+                if np.any(np.isclose(det, 0.0)):
                     singular = True
                     break
                 S = cascade_2port_s(S, ntwk.s)
@@ -7246,7 +7246,7 @@ def connect_s(A: np.ndarray, k: int, B: np.ndarray, l: int, num: int = 1) -> np.
 
     if num == 1 and nA == 2 and nB == 2 and k == 1 and l == 0:
         det = 1.0 - A[..., 1, 1] * B[..., 0, 0]
-        if not np.allclose(det, 0.0):
+        if not np.any(np.isclose(det, 0.0)):
             return cascade_2port_s(A, B)
 
     # create composite matrix, appending each sub-matrix diagonally
@@ -7354,14 +7354,22 @@ def innerconnect_s(A: np.ndarray, k: int, l: int) -> np.ndarray:
     # create temporary matrices for calculation
     det = (Akl * Alk - Akk * All)
 
-    # Check if the determinant is almost zero, in which case use lstsq solution
-    if np.allclose(det, 0.0):
+    # A singular connection may occur at just one frequency in a sweep.
+    singular = np.isclose(det, 0.0)
+    if np.any(singular):
         warnings.warn(
             'Singular matrix detected, using numpy.linalg.lstsq instead.',
             RuntimeWarning,
             stacklevel=2
         )
-        return innerconnect_s_lstsq(A, k, l)
+        if np.all(singular):
+            return innerconnect_s_lstsq(A, k, l)
+
+        # Keep the direct formula for the other frequencies.
+        C = np.empty((len(A), nA - 2, nA - 2), dtype=A.dtype)
+        C[singular] = innerconnect_s_lstsq(A[singular], k, l)
+        C[~singular] = innerconnect_s(A[~singular], k, l)
+        return C
 
     # Indexing sub-matrices of other external ports
     Ake = A[:, k, ext_i].T
