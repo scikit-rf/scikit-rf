@@ -603,9 +603,9 @@ class Media(ABC):
 
         Notes
         -----
-        This calls ::
-
-            load(-1.0, nports, **kwargs)
+        For ``s_def='power'``, the diagonal entries are set to
+        :math:`-Z_{\mathrm{ref}}^* / Z_{\mathrm{ref}}`; for ``'pseudo'`` and
+        ``'traveling'``, they are set to ``-1``.
 
         See Also
         --------
@@ -613,16 +613,13 @@ class Media(ABC):
         open
         load
         """
-        if z0 is None:
-            if self.z0_port is None:
-                z0 = self.z0
-            else:
-                z0 = self.z0_port
-        s_short = -1
-        # Powerwave short is not necessarily -1
-        if kwargs.get('s_def', S_DEF_DEFAULT) == 'power':
-            s_short = -np.conjugate(z0) / z0
-        return self.load(s_short, nports, z0 = z0, **kwargs)
+        result = self.match(nports, z0=z0, **kwargs)
+        idx = np.arange(nports)
+        if result.s_def == 'power':
+            result.s[:, idx, idx] = -np.conjugate(result.z0) / result.z0
+        else:
+            result.s[:, idx, idx] = -1.0
+        return result
 
     def open(self, nports: int = 1, **kwargs) -> Network:
         r"""
@@ -1227,14 +1224,17 @@ class Media(ABC):
         -----
         This calls::
 
-                delay_load(Gamma0=-1.0, d=d, unit=unit, **kwargs)
+                line(d=d, unit=unit, **kwargs) ** short(**kwargs)
 
         See Also
         --------
         delay_load
         delay_open
+        short
         """
-        return self.delay_load(Gamma0=-1.0, d=d, unit=unit, **kwargs)
+        line = self.line(d=d, unit=unit, **kwargs)
+        short_kwargs = {k: v for k, v in kwargs.items() if k not in ('embed', 'z0', 'z0_norm')}
+        return line ** self.short(z0=line.z0[:, 1], **short_kwargs)
 
     def delay_open(self, d: Number, unit: str = 'deg', **kwargs) -> Network:
         r"""
