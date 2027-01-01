@@ -1949,6 +1949,17 @@ class NetworkTestCase(unittest.TestCase):
         with pytest.raises(ValueError):
             net.unilateral_gain
 
+    def test_gains_of_unilateral_network(self):
+        # A network with S12 = 0 has no feedback, so both gains equal the unilateral transducer gain
+        s = [[[0.5, 0], [3, 0.4]], [[0.2j, 0], [2j, -0.6]]]
+        net = rf.Network(f=[1, 2], s=s, z0=50)
+        expected = [9 / ((1 - 0.25) * (1 - 0.16)), 4 / ((1 - 0.04) * (1 - 0.36))]
+
+        # max_stable_gain is infinite here and warns about the division by zero
+        with np.errstate(divide="ignore"):
+            np.testing.assert_allclose(net.max_gain, expected)
+            np.testing.assert_allclose(net.unilateral_gain, expected)
+
     def test_delay(self):
         ntwk1_delayed = self.ntwk1.delay(1,'ns',port=0)
         self.assertTrue(

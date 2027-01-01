@@ -2045,6 +2045,8 @@ class Network:
         ----
         The maximum available power gain is defined for a unconditionally stable network (K > 1).
         For K <= 1, this property returns the maximum stable gain instead.
+        For a unilateral network (:math:`S_{12} = 0`) with :math:`|S_{11}| < 1` and :math:`|S_{22}| < 1`,
+        the limit :math:`|S_{21}|^2 / ((1 - |S_{11}|^2) (1 - |S_{22}|^2))` is returned.
         This behavior is similar to the max_gain() function in Keysight's Advanced Design System
         (but differs in decibel or linear) [1]_ [2]_ [3]_.
 
@@ -2068,7 +2070,16 @@ class Network:
 
         K = self.stability
         K_clipped = np.clip(K, 1, None)
-        gmax = self.max_stable_gain / (K_clipped + np.sqrt(np.square(K_clipped) - 1))
+        gms = self.max_stable_gain
+        with np.errstate(invalid="ignore"):
+            gmax = gms / (K_clipped + np.sqrt(np.square(K_clipped) - 1))
+
+        # S12 = 0 gives inf / inf above, so use the limit of the expression instead
+        s11, s12, s21, s22 = (np.abs(self.s[:, m, n]) for m, n in ((0, 0), (0, 1), (1, 0), (1, 1)))
+        unilateral = s12 == 0
+        stable = unilateral & (s11 < 1) & (s22 < 1)
+        gmax[stable] = s21[stable] ** 2 / ((1 - s11[stable] ** 2) * (1 - s22[stable] ** 2))
+        gmax[unilateral & ~stable] = gms[unilateral & ~stable]
         return gmax
 
     @property
@@ -2083,6 +2094,11 @@ class Network:
         Returns
         -------
         U : :class:`numpy.ndarray` of shape `f`
+
+        Note
+        ----
+        For a unilateral network (:math:`S_{12} = 0`),
+        the limit :math:`|S_{21}|^2 / ((1 - |S_{11}|^2) (1 - |S_{22}|^2))` is returned.
 
         References
         ----------
@@ -2102,8 +2118,14 @@ class Network:
 
         K = self.stability
         gms = self.max_stable_gain
-        U = (np.abs((self.s[:, 1, 0] / self.s[:, 0, 1]) - 1) ** 2
-            / (2 * K * gms - 2 * np.real(self.s[:, 1, 0] / self.s[:, 0, 1])))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            U = (np.abs((self.s[:, 1, 0] / self.s[:, 0, 1]) - 1) ** 2
+                / (2 * K * gms - 2 * np.real(self.s[:, 1, 0] / self.s[:, 0, 1])))
+
+        # S12 = 0 gives inf / inf above, so use the limit of the expression instead
+        unilateral = self.s[:, 0, 1] == 0
+        s11, s21, s22 = (np.abs(self.s[unilateral, m, n]) for m, n in ((0, 0), (1, 0), (1, 1)))
+        U[unilateral] = s21 ** 2 / ((1 - s11 ** 2) * (1 - s22 ** 2))
         return U
 
     @property
