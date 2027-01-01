@@ -309,8 +309,9 @@ class Network:
 
     The same holds for every other computed array: :attr:`s_traveling`,
     :attr:`s_power`, :attr:`s_pseudo`, :attr:`s_invert`, and the component
-    properties such as ``s_db``, ``s_re`` or ``z_mag``. Only :attr:`s` itself
-    is writable in place.
+    properties such as ``s_db``, ``s_re`` or ``z_mag``, also when read as
+    ``ntwk.s.db``, ``ntwk.s.re`` or ``ntwk.z.mag``. Only :attr:`s` itself is
+    writable in place.
 
     =====================  =============================================
     Property               Meaning

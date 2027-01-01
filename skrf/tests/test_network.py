@@ -3686,3 +3686,21 @@ class TestComputedParametersReadOnly:
             arr[:, 0, 0] = 0
         # np.real/np.imag return views of s: s must stay writable
         assert ntwk.s.flags.writeable
+
+    @pytest.mark.parametrize("param", ["s", "z", "y", "a", "g", "h", "t"])
+    @pytest.mark.parametrize("component", [
+        name for name, func in rf.Network.COMPONENT_FUNC_DICT.items() if func is not None])
+    def test_projections_read_only(self, param, component):
+        ntwk = rf.data.ring_slot.copy()
+        s = ntwk.s.copy()
+        arr = getattr(getattr(ntwk, param), component)
+        assert not arr.flags.writeable
+        with pytest.raises(ValueError, match="read-only"):
+            arr[:, 0, 0] = 0
+        np.testing.assert_array_equal(ntwk.s, s)
+        # re and im are views of s in numpy: s itself must stay writable
+        assert ntwk.s.flags.writeable
+        # a copy can be modified, and does not touch the network
+        new = arr.copy()
+        new[:, 0, 0] = 0
+        np.testing.assert_array_equal(ntwk.s, s)

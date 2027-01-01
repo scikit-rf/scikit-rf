@@ -122,7 +122,8 @@ class NetworkParameter(_NetworkArray):
     can plot itself: ``re``, ``im``, ``mag``, ``db``, ``db10``, ``rad``,
     ``deg``, ``arcl``, ``rad_unwrap``, ``deg_unwrap``, ``arcl_unwrap``,
     ``vswr``, ``time``, ``time_db`` and ``time_mag``. These hold the same
-    values as the flat attributes, ``ntwk.s.db`` equals ``ntwk.s_db``.
+    values as the flat attributes, ``ntwk.s.db`` equals ``ntwk.s_db``, and
+    are read-only too, including those of ``ntwk.s``.
 
     Examples
     --------
@@ -139,7 +140,14 @@ class NetworkParameter(_NetworkArray):
     """
 
     def _project(self, conversion: ComponentFuncT, func: Callable) -> Projection:
-        out = Projection._attach(func(self.view(np.ndarray)), self._network, self._name)
+        param = self.view(np.ndarray)
+        values = np.asarray(func(param))
+        # computed, so read-only like z, y, ...; np.real and np.imag return
+        # views, so copy those first rather than lock s itself through the view
+        if np.may_share_memory(values, param):
+            values = values.copy()
+        values.flags.writeable = False
+        out = Projection._attach(values, self._network, self._name)
         out._conversion = conversion
         return out
 
@@ -202,6 +210,9 @@ class Projection(_NetworkArray):
     A real :class:`numpy.ndarray` of shape `fxnxn` with the same values as
     the flat attribute, ``ntwk.s.db`` equals ``ntwk.s_db``, that can plot
     itself against frequency, or against time for the ``time`` components.
+
+    It is computed on every read and is read-only, so writing into it raises a
+    :class:`ValueError`. Use ``ntwk.s.db.copy()`` to get an array you can modify.
 
     Examples
     --------
