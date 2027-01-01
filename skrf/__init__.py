@@ -3,7 +3,7 @@ skrf is an object-oriented approach to microwave engineering,
 implemented in Python.
 """
 
-__version__ = '2.3.0'
+__version__ = '3.0.0'
 # Import all  module names for coherent reference of name-space
 import os as _os
 
