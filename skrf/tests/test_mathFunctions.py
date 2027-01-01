@@ -214,6 +214,25 @@ class TestUnitConversions(unittest.TestCase):
         np.testing.assert_allclose(x1 + x2, [3, -1e8])
         np.testing.assert_allclose(x1 * x2, 2)
 
+    def test_null(self):
+        for a, nullity in ((np.array([[1., 2., 3.], [0., 1., 0.]]), 1),
+                           (np.array([[1, 1j], [0, 0]]), 1),
+                           (np.array([[1, 1j, 0], [0, 0, 0]]), 2)):
+            with self.subTest(a=a):
+                z = mFuncs.null(a)
+                self.assertEqual(z.shape, (a.shape[1], nullity))
+                np.testing.assert_allclose(a @ z, 0, atol=1e-14)
+                np.testing.assert_allclose(z.conj().T @ z, np.eye(nullity), atol=1e-14)
+
+    def test_null_absolute_tolerance(self):
+        a = np.array([[2., 0., 0.], [0., 0.5, 0.]])
+        self.assertEqual(mFuncs.null(a, eps=0.25).shape, (3, 1))
+        self.assertEqual(mFuncs.null(a, eps=0.5).shape, (3, 2))
+
+    def test_null_rejects_stacked_matrices(self):
+        with self.assertRaises(ValueError):
+            mFuncs.null(np.zeros((2, 2, 2)))
+
     def test_rsolve(self):
         rng = np.random.default_rng()
         A = rng.random((3, 2, 2)) + 1j*rng.random((3, 2, 2))
