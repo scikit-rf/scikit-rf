@@ -2370,7 +2370,7 @@ class Network:
                        s_def=self.s_def,
                        comments=self.comments,
                        )
-        # port_modes can be empty after copy_from() and is a list after subnetwork()
+        # port_modes can be empty after copy_from()
         if len(self.port_modes) == self.nports:
             ntwk.port_modes = np.array(self.port_modes)
 
@@ -6924,7 +6924,7 @@ def subnetwork(ntwk: Network, ports: Sequence[int | str], offby:int = 1) -> Netw
     # keep requested rows and columns of the s-matrix. ports can be not contiguous
     subntwk.s = ntwk.s[np.ix_(np.arange(ntwk.s.shape[0]), ports, ports)]
     # keep port_modes
-    subntwk.port_modes = [ntwk.port_modes[idx] for idx in ports]
+    subntwk.port_modes = np.asarray(ntwk.port_modes)[ports]
     # keep port_names
     if ntwk.port_names:
         subntwk.port_names = [ntwk.port_names[idx] for idx in ports]

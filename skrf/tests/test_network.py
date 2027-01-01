@@ -3599,6 +3599,12 @@ class NetworkTestCase(unittest.TestCase):
         self.assertTrue(np.allclose(ntwk.s, combined_ntwk.s))
         self.assertTrue(np.allclose(ntwk.z0, combined_ntwk.z0))
 
+    def test_subnetwork_mixed_modes(self):
+        network = rf.Network(f=[1e9], s=np.zeros((1, 6, 6)), z0=50)
+        sub = network.subnetwork([0, 1, 4, 5])
+        sub.se2gmm(p=2)
+        np.testing.assert_array_equal(sub.port_modes, ['D', 'D', 'C', 'C'])
+
     def test_subnetwork_port_names(self):
         """ Test that subnetwork keeps port_names property. Issue #429 """
         self.ntwk1.port_names = ['A', 'B']
