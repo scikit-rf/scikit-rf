@@ -4,6 +4,17 @@ implemented in Python.
 """
 
 __version__ = '2.3.0'
+# Import the modules below on first access (PEP 810), no effect before Python 3.15.
+# `__name__` stands for the submodules in `from . import ...`.
+__lazy_modules__ = [
+    __name__,
+    f"{__name__}.calibration",
+    f"{__name__}.frequency",
+    f"{__name__}.network",
+    f"{__name__}.parameters",
+    f"{__name__}.plotting",
+]
+
 # Import all  module names for coherent reference of name-space
 import os as _os
 
@@ -23,6 +34,7 @@ from . import (
     plotting,
     qfactor,
     taper,
+    time,
     tlineFunctions,
     util,
     vectorFitting,

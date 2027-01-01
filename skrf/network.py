@@ -183,6 +183,8 @@ Network utilities
 """
 from __future__ import annotations
 
+__lazy_modules__ = ["scipy"]  # PEP 810, no effect before Python 3.15
+
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Literal, NoReturn, TextIO, get_args
 

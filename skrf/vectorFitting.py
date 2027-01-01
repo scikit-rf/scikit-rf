@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+__lazy_modules__ = ["scipy"]  # PEP 810, no effect before Python 3.15
+
 import logging
 import os
 import warnings
