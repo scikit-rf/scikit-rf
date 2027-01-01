@@ -486,6 +486,7 @@ class Network:
         else:
             self.s_def = s_def
 
+        from_touchstone = False
         if file is not None:
 
             # allows user to pass StringIO, filename or file obj
@@ -493,6 +494,7 @@ class Network:
                 if not hasattr(file, "name") and name is not None:
                     file.name = name
                 self.read_touchstone(file, self.encoding)
+                from_touchstone = True
 
             else:
                 # open file in 'binary' mode because we are going to try and
@@ -509,6 +511,7 @@ class Network:
                     filename = fid.name
                     fid.close()
                     self.read_touchstone(filename, self.encoding)
+                    from_touchstone = True
 
                 if not fid.closed:
                     fid.close()
@@ -521,8 +524,18 @@ class Network:
 
         # S-param definition. Done *after* reading data,
         # where the S-param definition may have been guessed.
-        if self.s_def is None:  # not guessed
+        if s_def is not None:  # an explicit argument wins over the one in the file
+            self.s_def = s_def
+        elif self.s_def is None:  # not guessed
             self.s_def = S_DEF_DEFAULT
+
+        # the same for the other attributes which a pickle can hold
+        if params is not None:
+            self.params = params
+        if comments is not None and not from_touchstone:
+            self.comments = comments
+        self.noise_interp_kind = kwargs.get("noise_interp_kind", self.noise_interp_kind)
+        self.noise_fill_value = kwargs.get("noise_fill_value", self.noise_fill_value)
 
         # Check for multiple attributes
         params = [attr for attr in PRIMARY_PROPERTIES if attr in kwargs]
@@ -1055,6 +1068,12 @@ class Network:
         # the same for port_modes
         if 'port_modes' in state:
             state['_port_modes'] = state.pop('port_modes')
+        state.setdefault('s_def', S_DEF_DEFAULT)
+        state.setdefault('noise', None)
+        state.setdefault('noise_freq', None)
+        state.setdefault('noise_interp_kind', 'linear')
+        state.setdefault('noise_fill_value', np.nan)
+        state.setdefault('comments', None)
         state.setdefault('params', None)  # since 0.21
         state.setdefault('_ext_attrs', {})  # since 1.1
         self.__dict__.update(state)
@@ -2315,6 +2334,8 @@ class Network:
         if self.noise is not None and self.noise_freq is not None:
           ntwk.noise = self.noise.copy()
           ntwk.noise_freq = self.noise_freq.copy()
+        ntwk.noise_interp_kind = self.noise_interp_kind
+        ntwk.noise_fill_value = self.noise_fill_value
 
         # copy special attributes (such as _is_circuit_port) but skip methods
         ntwk._ext_attrs = self._ext_attrs.copy()
@@ -2343,7 +2364,8 @@ class Network:
         >>> a.copy_from (b)
         """
         # assignment order matters here since there are checks in some setters
-        for attr in ['_s', 'frequency', '_z0', 'name', 'port_names']:
+        for attr in ['_s', 'frequency', '_z0', 'name', 'port_names', '_port_modes', 's_def', 'comments', 'params',
+                     'noise', 'noise_freq', 'noise_interp_kind', 'noise_fill_value', '_ext_attrs']:
             setattr(self, attr, copy(getattr(other, attr)))
 
     def copy_subset(self, key: np.ndarray) -> Network:
@@ -2389,6 +2411,8 @@ class Network:
             # the noise data has its own frequency axis, `key` indexes the s-parameters only
             ntwk.noise = np.copy(self.noise)
             ntwk.noise_freq = copy(self.noise_freq)
+        ntwk.noise_interp_kind = self.noise_interp_kind
+        ntwk.noise_fill_value = self.noise_fill_value
 
         try:
             ntwk.port_names = copy(self.port_names)
