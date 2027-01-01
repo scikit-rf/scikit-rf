@@ -3566,6 +3566,46 @@ class NetworkTestCase(unittest.TestCase):
         self.assertTrue(np.allclose(ntwk.s, combined_ntwk.s))
         self.assertTrue(np.allclose(ntwk.z0, combined_ntwk.z0))
 
+    def test_composed_networks_keep_s_def(self):
+        """Ports are only picked or rearranged, so the wave definition of the S-parameters stays."""
+        freq = rf.Frequency(1, 2, 2, unit='GHz')
+        s = 0.2 * rf.mathFunctions.rand_c(2, 3, 3, rng=self.rng)
+        z0 = 50 + 20j
+
+        for s_def in rf.constants.S_DEFINITIONS:
+            ntwk = rf.Network(frequency=freq, s=s, z0=z0, s_def=s_def, name='p')
+            expected = rf.Network(frequency=freq, s=s[:, :2, :2], z0=z0, s_def=s_def)
+            sub = ntwk.subnetwork([0, 1])
+            one = ntwk.subnetwork([0])
+            pairs = [ntwk.subnetwork(ports) for ports in [(0, 1), (0, 2), (1, 2)]]
+            results = {
+                'subnetwork': sub,
+                'n_oneports_2_nport': rf.network.n_oneports_2_nport([one] * 4),
+                'n_twoports_2_nport': rf.network.n_twoports_2_nport(pairs, 3),
+                'twoport_to_nport': rf.network.twoport_to_nport(sub, 0, 1, 2),
+                'stitch': rf.network.stitch(sub[0], sub[1]),
+            }
+            for name, result in results.items():
+                with self.subTest(s_def=s_def, function=name):
+                    self.assertEqual(result.s_def, s_def)
+            np.testing.assert_allclose(sub.z, expected.z)
+
+    def test_composed_networks_need_the_same_s_def(self):
+        """A Network has one wave definition, so networks with different ones can't be put together."""
+        freq = rf.Frequency(1, 2, 2, unit='GHz')
+        a, b = (rf.Network(frequency=freq, s=np.zeros((2, 2, 2)), z0=50+20j, s_def=s_def, name='p12')
+                for s_def in ('power', 'traveling'))
+        a1, b1 = a.subnetwork([0]), b.subnetwork([0])
+
+        for kwargs in ({}, {'s_def': 'power'}):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaisesRegex(ValueError, 'same s_def'):
+                    rf.network.stitch(a, b, **kwargs)
+                with self.assertRaisesRegex(ValueError, 'same s_def'):
+                    rf.network.n_oneports_2_nport([a1, a1, a1, b1], **kwargs)
+                with self.assertRaisesRegex(ValueError, 'same s_def'):
+                    rf.network.n_twoports_2_nport([a, a, b], 3, **kwargs)
+
     def test_subnetwork_port_names(self):
         """ Test that subnetwork keeps port_names property. Issue #429 """
         self.ntwk1.port_names = ['A', 'B']

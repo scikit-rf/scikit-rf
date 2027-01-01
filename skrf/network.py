@@ -6442,6 +6442,15 @@ def de_embed(ntwkA: Network, ntwkB: Network) -> Network:
     return ntwkA.inv ** ntwkB
 
 
+def _common_s_def(ntwk_list: Sequence[Network]) -> SdefT:
+    """Return the `s_def` of the networks. Raise an error if they don't all have the same one."""
+    s_defs = list(dict.fromkeys(ntwk.s_def for ntwk in ntwk_list))
+    if len(s_defs) > 1:
+        raise ValueError(f"The networks must have the same s_def, but they have {' and '.join(s_defs)}. "
+                         "Convert them to the same s_def with `renormalize` first.")
+    return s_defs[0]
+
+
 def stitch(ntwkA: Network, ntwkB: Network, **kwargs) -> Network:
     r"""
     Stitch ntwkA and ntwkB together.
@@ -6463,6 +6472,11 @@ def stitch(ntwkA: Network, ntwkB: Network, **kwargs) -> Network:
     ntwkC : :class:`Network`
         result of stitching the networks `ntwkA` and `ntwkB` together
 
+    Raises
+    ------
+    ValueError
+        If the networks don't have the same `s_def`.
+
     Examples
     --------
     >>> from skrf.data import wr2p2_line, wr1p5_line
@@ -6471,6 +6485,7 @@ def stitch(ntwkA: Network, ntwkB: Network, **kwargs) -> Network:
     """
 
     A, B = ntwkA, ntwkB
+    kwargs.setdefault('s_def', _common_s_def([A, B]))
     C = Network(
         frequency=Frequency.from_f(np.r_[A.f[:], B.f[:]], unit='hz'),
         s=np.r_[A.s, B.s],
@@ -6915,7 +6930,7 @@ def subnetwork(ntwk: Network, ports: Sequence[int | str], offby:int = 1) -> Netw
     # forging subnetwork name
     subntwk_name = (ntwk.name or 'p') + ''.join([str(index+offby) for index in ports])
     # create a dummy Network with same frequency and z0 from the original
-    subntwk = Network(frequency=ntwk.frequency, z0=ntwk.z0[:,ports], name=subntwk_name)
+    subntwk = Network(frequency=ntwk.frequency, z0=ntwk.z0[:,ports], name=subntwk_name, s_def=ntwk.s_def)
     # keep requested rows and columns of the s-matrix. ports can be not contiguous
     subntwk.s = ntwk.s[np.ix_(np.arange(ntwk.s.shape[0]), ports, ports)]
     # keep port_modes
@@ -7024,6 +7039,11 @@ def n_oneports_2_nport(ntwk_list: Sequence[Network], *args, **kwargs) -> Network
     -------
     nport : n-port :class:`Network`
         result
+
+    Raises
+    ------
+    ValueError
+        If the networks don't all have the same `s_def`.
     """
     nports = int(np.sqrt(len(ntwk_list)))
 
@@ -7035,6 +7055,7 @@ def n_oneports_2_nport(ntwk_list: Sequence[Network], *args, **kwargs) -> Network
     z0 = np.concatenate(
         [ntwk_list[k].z0 for k in range(0, nports ** 2, nports + 1)], 1)
     frequency = ntwk_list[0].frequency
+    kwargs.setdefault('s_def', _common_s_def(ntwk_list))
     return Network(s=s_out, z0=z0, frequency=frequency, **kwargs)
 
 
@@ -7075,6 +7096,11 @@ def n_twoports_2_nport(ntwk_list: Sequence[Network], nports: int,
     nport : n-port :class:`Network`
         result
 
+    Raises
+    ------
+    ValueError
+        If the networks don't all have the same `s_def`.
+
     See Also
     --------
     concat_ports : concatenate ntwks along their ports
@@ -7085,6 +7111,7 @@ def n_twoports_2_nport(ntwk_list: Sequence[Network], nports: int,
         raise ValueError(msg)
 
     frequency = ntwk_list[0].frequency
+    kwargs.setdefault('s_def', _common_s_def(ntwk_list))
     nport = Network(frequency=frequency,
                     s=np.zeros(shape=(frequency.npoints, nports, nports)),
                     **kwargs)
@@ -9547,6 +9574,7 @@ def twoport_to_nport(ntwk: Network, port1: int, port2: int, nports: int, **kwarg
     nport: N-port Network object
     """
     fpoints = len(ntwk.frequency)
+    kwargs.setdefault('s_def', ntwk.s_def)
     nport = Network(frequency=ntwk.frequency,
                     s=np.zeros(shape=(fpoints, nports, nports)),
                     name=ntwk.name,
