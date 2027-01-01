@@ -2172,6 +2172,15 @@ class NetworkTestCase(unittest.TestCase):
                     y2s(s2y(net.s, net.z0, s_def=s_def), net.z0, s_def=s_def), net.s, atol=1e-3
                     )
 
+    def test_y_independent_of_singular_frequency(self):
+        freq = Frequency(1, 2, 101, unit='GHz')
+        med = DefinedGammaZ0(frequency=freq, z0=50, gamma=1j * 2 * np.pi * freq.f / 3e8)
+        # The stub presents an open at 1 GHz and a short at 2 GHz.
+        ntwk = med.shunt_delay_short(0.075, unit='m') ** med.isolator()
+
+        np.testing.assert_allclose(ntwk[:-1].y[0, 1, 0], -0.04)
+        np.testing.assert_allclose(ntwk.y[0, 1, 0], -0.04)
+
     def test_conversions(self):
         #Converting to other format and back to S-parameters should return the original network
         s_random = self.rng.uniform(-10, 10, (self.freq.npoints, 2, 2)) +\
