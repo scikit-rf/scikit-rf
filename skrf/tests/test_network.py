@@ -918,7 +918,7 @@ class NetworkTestCase(unittest.TestCase):
 
     def test_pickling(self):
         original_ntwk = self.ntwk1
-        with tempfile.NamedTemporaryFile(dir=self.test_dir, suffix='ntwk') as fid:
+        with tempfile.NamedTemporaryFile(suffix='.ntwk') as fid:
             pickle.dump(original_ntwk, fid, protocol=2)  # Default Python2: 0, Python3: 3
             fid.seek(0)
             unpickled = pickle.load(fid)
