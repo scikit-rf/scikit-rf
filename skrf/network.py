@@ -7637,13 +7637,10 @@ def s2t(s: np.ndarray) -> np.ndarray:
 
 def s2s(s: NumberLike, z0: NumberLike, s_def_new: SdefT, s_def_old: SdefT):
     r"""
-    Convert scattering parameters to scattering parameters with different
-    definition.
+    Convert scattering parameters between wave definitions at fixed port impedances.
 
-    Converts the incident and reflected waves directly using the
-    normalization and reference impedance at each port.
-
-    Only has effect if z0 has at least one complex impedance port.
+    The three definitions give the same scattering parameters for real,
+    positive port impedances.
 
     Parameters
     ----------
@@ -7651,29 +7648,70 @@ def s2s(s: NumberLike, z0: NumberLike, s_def_new: SdefT, s_def_old: SdefT):
         scattering parameters
     z0 : complex array-like or number
         port impedances
-    s_def_new : str -> s_def : can be: 'power', 'pseudo' or 'traveling'
-        Scattering parameter definition of the output network.
-        'power' for power-waves definition [#Kurokawa]_,
-        'pseudo' for pseudo-waves definition [#Marks]_.
-        'traveling' corresponds to the initial implementation.
-    s_def_old : str -> s_def : can be: 'power', 'pseudo' or 'traveling'
-        Scattering parameter definition of the input network.
-        'power' for power-waves definition [#Kurokawa]_,
-        'pseudo' for pseudo-waves definition [#Marks]_.
-        'traveling' corresponds to the initial implementation.
+    s_def_new : {'power', 'pseudo', 'traveling'}
+        Wave definition for the output scattering parameters.
+    s_def_old : {'power', 'pseudo', 'traveling'}
+        Wave definition of the input scattering parameters.
 
     Returns
     -------
     s : complex array-like
         scattering parameters
 
+    Notes
+    -----
+    At each port, let :math:`V` be the voltage, :math:`I` the current into
+    the port and :math:`R = \operatorname{Re}(Z_0) > 0`. The incident and
+    reflected waves follow Kurokawa [#Kurokawa]_ (Eq. 1) for power waves
+    and Marks and Williams [#Marks]_ (Eqs. 53 and 54) for pseudo-waves.
+    The last row uses scikit-rf's traveling-wave normalization.
+
+    .. math::
+        \begin{aligned}
+        \text{power}     &\quad a = \frac{V + Z_0 I}{2\sqrt{R}},
+                         & b &= \frac{V - Z_0^* I}{2\sqrt{R}}, \\
+        \text{pseudo}    &\quad a = \frac{\sqrt{R}}{2|Z_0|}(V + Z_0 I),
+                         & b &= \frac{\sqrt{R}}{2|Z_0|}(V - Z_0 I), \\
+        \text{traveling} &\quad a = \frac{V + Z_0 I}{2\sqrt{Z_0}},
+                         & b &= \frac{V - Z_0 I}{2\sqrt{Z_0}}.
+        \end{aligned}
+
+    The helper ``wave_factors`` returns :math:`(k,d)` such that
+
+    .. math::
+        V + Z_0 I = 2 k a, \qquad I = \frac{k}{d}(a-b).
+
+    Reading off the coefficient of :math:`V` in :math:`a` gives
+    :math:`k = \sqrt{R}, |Z_0|/\sqrt{R}, \sqrt{Z_0}`, respectively.
+    Subtracting :math:`b` from :math:`a` gives :math:`d = (Z_0 + Z_0^*)/2 = R`
+    for power waves and :math:`d = Z_0` for the other two definitions.
+
+    Use primes for the new definition and set :math:`c = k/k'` and
+    :math:`r = d'/d`. Since :math:`V` and :math:`I` are unchanged,
+
+    .. math::
+        a' = c a, \qquad b' = a' - \frac{d'}{k'} I
+           = c \bigl[r b + (1-r) a\bigr].
+
+    Substituting :math:`b_m = \sum_n S_{mn} a_n` and :math:`a_n = a'_n/c_n` gives
+
+    .. math::
+        S'_{mn} = \frac{c_m}{c_n}
+            \bigl[r_m S_{mn} + (1-r_m)\delta_{mn}\bigr].
+
+    The term in :math:`a_m` adds a correction only when :math:`m=n`.
+    For conversions between pseudo and traveling waves, :math:`r_m=1`
+    at every port, so only the normalization changes.
+
     References
     ----------
-    .. [#Kurokawa] Kurokawa, Kaneyuki "Power waves and the scattering matrix",
-        IEEE Transactions on Microwave Theory and Techniques, vol.13, iss.2, pp. 194–202, March 1965.
+    .. [#Kurokawa] K. Kurokawa, `Power Waves and the Scattering Matrix
+        <https://doi.org/10.1109/TMTT.1965.1125964>`_, IEEE Transactions on
+        Microwave Theory and Techniques, 13(2), pp. 194–202, 1965.
 
-    .. [#Marks] Marks, R. B. and Williams, D. F. "A general waveguide circuit theory",
-        Journal of Research of National Institute of Standard and Technology, vol.97, iss.5, pp. 533–562, 1992.
+    .. [#Marks] R. B. Marks and D. F. Williams, `A General Waveguide Circuit Theory
+        <https://doi.org/10.6028/jres.097.024>`_, Journal of Research of the
+        National Institute of Standards and Technology, 97(5), pp. 533–562, 1992.
 
     """
     if s_def_new == s_def_old:
@@ -7692,7 +7730,7 @@ def s2s(s: NumberLike, z0: NumberLike, s_def_new: SdefT, s_def_old: SdefT):
 
     z0 = np.asarray(z0, dtype=complex)
 
-    # Each definition has a = (V + z0*I)/(2*k) and b = a - d*I/k.
+    # V + z0*I = 2*k*a and I = k*(a - b)/d (see the wave definitions above).
     def wave_factors(s_def):
         if s_def == 'power':
             return np.sqrt(z0.real), z0.real
@@ -7705,12 +7743,11 @@ def s2s(s: NumberLike, z0: NumberLike, s_def_new: SdefT, s_def_old: SdefT):
     k_old, d_old = wave_factors(s_def_old)
     k_new, d_new = wave_factors(s_def_new)
 
-    # Eliminate I using the old waves. The incident wave contributes only
-    # to the diagonal, while the reflected wave scales each row of S.
+    # With r = d_new/d_old, form r_m*S_mn + (1 - r_m)*delta_mn.
     s_new = (d_new / d_old)[:, :, None] * s
     np.einsum('ijj->ij', s_new)[...] += (d_old - d_new) / d_old
 
-    # Normalize outgoing waves by row and incoming waves by column.
+    # Multiply by c_m/c_n for the outgoing port m and incident port n.
     scale = k_old / k_new
     s_new *= scale[:, :, None]
     s_new /= scale[:, None, :]
