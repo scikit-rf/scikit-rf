@@ -1317,14 +1317,21 @@ class NetworkTestCase(unittest.TestCase):
         with self.assertRaises(KeyError):
             four_port.delay(1, 'ns', port='nope')
 
-        # whichever way delay() orders the ports of a two-port, the names have
-        # to describe the same ports z0 does
+        # At the center frequency the selected reflection sees 90 degrees
+        # and each transmission sees 45 degrees, with the port order intact.
         two_port = nport(2)
         for port in range(2):
             delayed = two_port.delay(90, 'deg', port=port)
-            self.assertEqual([dict(zip(two_port.z0[0].real, two_port.port_names))[z]
-                              for z in delayed.z0[0].real],
-                             delayed.port_names)
+            self.assertEqual(delayed.port_names, two_port.port_names)
+            np.testing.assert_allclose(delayed.z0, two_port.z0)
+            expected = two_port.s[2].copy()
+            expected[port, :] *= np.exp(-1j * np.pi / 4)
+            expected[:, port] *= np.exp(-1j * np.pi / 4)
+            np.testing.assert_allclose(delayed.s[2], expected, atol=1e-12)
+
+        two_port.se2gmm(p=1)
+        delayed = two_port.delay(90, 'deg', port=two_port.port_names[0])
+        np.testing.assert_array_equal(delayed.port_modes, two_port.port_modes)
 
         # a network without names stays without names
         unnamed = rf.Network(frequency=freq, z0=50, s=self.rng.random((5, 2, 2)))
