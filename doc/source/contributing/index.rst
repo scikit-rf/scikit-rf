@@ -171,6 +171,8 @@ Usage examples of scikit-rf are welcomed, especially when adding new features. W
 
 The docs are automatically built and `served by readthedocs <https://scikit-rf.readthedocs.io/en/latest/>`_ when a Pull Request is accepted. The Python package requirements to build the docs are kept in ``scikit-rf/pyproject.toml``.
 
+Examples can also be written as `marimo <https://marimo.io/>`_ notebooks, which are plain Python files without outputs. Edit one with ``marimo edit <file>.py``. The documentation build runs it and shows the static outputs. Interactive elements (``mo.ui``) only work in the interactive version linked at the top of the page, which runs in the browser with the packages that ``scikit-rf[plot]`` installs. A marimo notebook can't read data files relative to its own location during the build.
+
 .. important:: Before pushing to your repo and making a pull request, at a minimum you will need to clear the notebook outputs using the "Clear All Output" command in the notebook (or install `nbstripout <https://pypi.python.org/pypi/nbstripout>`_ so that the output is not tracked in git (or the repo size would grow infinitely).
 
 

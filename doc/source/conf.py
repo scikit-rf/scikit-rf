@@ -40,6 +40,7 @@ extensions = [
     'sphinx.ext.viewcode',
     'sphinx.ext.intersphinx',
     'nbsphinx',
+    'marimo_notebook',
     'sphinx_codeautolink',
     'sphinx_copybutton',
     #'inheritance_diagram',
@@ -70,6 +71,24 @@ nbsphinx_timeout = 180
 nbsphinx_execute_arguments = [
     "--InlineBackend.figure_formats={'svg'}",
 ]
+# marimo notebooks are plain Python files
+nbsphinx_custom_formats = {
+    '.py': 'marimo_notebook.marimo_to_notebook',
+}
+# Link each marimo notebook to its interactive version, which marimo_notebook adds to the HTML build.
+nbsphinx_prolog = r"""
+{% if (env.doc2path(env.docname, base=False)|string).endswith('.py') %}
+.. only:: builder_html
+
+    .. tip::
+
+        .. raw:: html
+
+            <p><a href="{{ '../' * env.docname.count('/') }}marimo/{{
+            env.docname.replace('/', '_')|urlencode }}.html">Open the interactive version</a> of this page.
+            It runs Python in your browser, so it takes a while to load.</p>
+{% endif %}
+"""
 
 # Autodoc settings
 autodoc_typehints = "description"
@@ -86,7 +105,7 @@ master_doc = 'index'
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path.
-exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store', "**/*.rst.rst", '**.ipynb_checkpoints']
+exclude_patterns = ['conf.py', '_build', 'Thumbs.db', '.DS_Store', "**/*.rst.rst", '**.ipynb_checkpoints']
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = 'sphinx'

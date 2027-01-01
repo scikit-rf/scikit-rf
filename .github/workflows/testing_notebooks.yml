@@ -30,3 +30,16 @@ jobs:
       run: |
         . .venv/bin/activate
         python -m pytest --junitxml=test-results/junit-${{ matrix.python-version }}.xml --junit-prefix=${{ matrix.python-version }} --nbval-lax --nbval-current-env --dist loadscope
+
+    # marimo notebooks are Python files, which nbval doesn't collect
+    - name: Test the marimo notebooks
+      if: ${{ always() }}
+      env:
+        MPLBACKEND: agg
+      run: |
+        . .venv/bin/activate
+        grep -rlZ --include='*.py' 'marimo.App(' doc/source | while IFS= read -r -d '' notebook; do
+          echo "Running $notebook"
+          marimo check --strict "$notebook"
+          python "$notebook"
+        done
