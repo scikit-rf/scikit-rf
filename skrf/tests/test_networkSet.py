@@ -1,5 +1,7 @@
 import glob
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -238,6 +240,17 @@ class NetworkSetTestCase(unittest.TestCase):
                 ns_read = rf.io.read(file)
                 self.assertEqual(ns_read, ns)
                 self.assertEqual(ns_read.params_values, ns.params_values)
+
+    def test_read_in_new_session(self):
+        """
+        Test that a set has the generated methods if it is the first one of a session.
+        """
+        code = ("import sys, skrf as rf; ns = rf.io.read(sys.argv[1]); "
+                "ns.mean_s, ns.std_s, ns.plot_s_db, ns ** ns[0]")
+        with tempfile.TemporaryDirectory() as tempdir:
+            file = os.path.join(tempdir, "testing.ns")
+            self.ns.write(file=file)
+            subprocess.run([sys.executable, "-c", code, file], check=True)
 
     def test_write_spreadsheet(self):
         """
