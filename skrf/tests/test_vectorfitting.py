@@ -12,6 +12,44 @@ import skrf
 
 class VectorFittingTestCase(unittest.TestCase):
 
+    @staticmethod
+    def _model_with_known_errors(errors):
+        # constant model fitted to an all-zero network: the error of each response is the constant itself
+        errors = np.asarray(errors, dtype=float)
+        nports = errors.shape[0]
+        freq = skrf.Frequency(1, 2, 11, 'GHz')
+        vf = skrf.vectorFitting.VectorFitting(
+            skrf.Network(frequency=freq, s=np.zeros((len(freq), nports, nports)), z0=50))
+        vf.poles = np.array([-1e9 + 0j])
+        vf.residues = np.zeros((nports ** 2, 1), dtype=complex)
+        vf.proportional_coeff = np.zeros(nports ** 2)
+        vf.constant_coeff = errors.flatten()
+        return vf
+
+    def test_rms_error_equal_errors(self):
+        # if every response is off by 0.1, the rms error is 0.1 for any number of ports and any slice
+        for nports in (1, 2, 3, 4):
+            with self.subTest(nports=nports):
+                vf = self._model_with_known_errors(np.full((nports, nports), 0.1))
+                self.assertAlmostEqual(vf.get_rms_error(), 0.1)
+                self.assertAlmostEqual(vf.get_rms_error(0, 0), 0.1)
+                self.assertAlmostEqual(vf.get_rms_error(0, -1), 0.1)
+
+    def test_rms_error_slices(self):
+        vf = self._model_with_known_errors([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+
+        # single response
+        self.assertAlmostEqual(vf.get_rms_error(1, 2), 6)
+
+        # all responses: sum of squares from 1 to 9 is 285
+        self.assertAlmostEqual(vf.get_rms_error(), np.sqrt(285 / 9))
+        single = [vf.get_rms_error(i, j) for i in range(3) for j in range(3)]
+        self.assertAlmostEqual(vf.get_rms_error(), np.sqrt(np.mean(np.square(single))))
+
+        # lists of rows and columns
+        self.assertAlmostEqual(vf.get_rms_error([0, 2], [1]), np.sqrt((2 ** 2 + 8 ** 2) / 2))
+        self.assertAlmostEqual(vf.get_rms_error([0, 1], [0, 2]), np.sqrt((1 + 9 + 16 + 36) / 4))
+
     @pytest.mark.filterwarnings('ignore::UserWarning')
     def test_ringslot_with_proportional(self):
         # perform the fit
