@@ -993,11 +993,13 @@ class NetworkSet:
         values : dictionary or None. Default is None.
             The keys of the dictionary are MDIF variables and its values are
             a list of the parameter values.
-            If None, then the values will be set to the NetworkSet names
-            and the datatypes will be set to "string".
+            If None, :attr:`~skrf.networkSet.NetworkSet.params_values` is used or,
+            if that is None, the network names (as strings by default).
         data_types: dictionary or None. Default is None.
             The keys are MDIF variables and the value are datatypes
             specified by the following strings: "int", "double", and "string"
+            If None, the types are inferred from the values that are written, except
+            that a "name" of strings stays a string if ``has_params()`` is False.
         comments: list of strings
             Comments to add to output_file.
             Each list items is a separate comment line
@@ -1212,25 +1214,12 @@ class NetworkSet:
             Return None if no parameters are defined in the NetworkSet.
 
         """
-        # for each parameter, scan all the value and try to guess the type
-        # If is not a int, and not a float (double), then it's a string
-        if self.has_params():
-            data_types = {}
-            values = self.params_values
-            for key in values:
-                try:
-                    _ = [int(v) for v in values[key]]
-                    data_types[key] = 'int'
-                except ValueError:  # not an int
-                    try:
-                        _ = [float(v) for v in values[key]]
-                        data_types[key] = 'double'
-                    except ValueError:  # not a float -> then a string
-                        data_types[key] = 'string'
+        from .io.mdif import _infer_mdif_type
 
-            return data_types
-        else:
+        values = self.params_values
+        if values is None:
             return None
+        return {key: _infer_mdif_type(column) for key, column in values.items()}
 
     def to_dataframe(self, attrs: list[str] = None, ports: list[tuple[int, int]] = None, port_sep: str | None = None):
         """
