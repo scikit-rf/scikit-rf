@@ -700,9 +700,8 @@ class Network:
             # then de-embed like B.inv * A
             b = other_tpl[0]
             result = self.copy()
-            result.s = (b.inv ** self).s
+            deembedded = b.inv ** self
             # de_embed(self.s, b.s)
-            return result
         else:
             # if passed 1 network (A) and a list/tuple of 2 networks (B, C),
             #   e.g. A // (B, C)
@@ -711,9 +710,14 @@ class Network:
             b = other_tpl[0]
             c = other_tpl[1]
             result = self.copy()
-            result.s = (b.inv ** self ** c.inv).s
+            deembedded = b.inv ** self ** c.inv
             # flip(de_embed(flip(de_embed(c.s, self.s)), b.s))
-            return result
+
+        # the ports of the result are the inner ports of the de-embedded networks
+        result.s = deembedded.s
+        result.z0 = deembedded.z0
+        result.s_def = deembedded.s_def
+        return result
 
     def __as_elementwise_operand(self, other: NumberLike) -> np.ndarray:
         """

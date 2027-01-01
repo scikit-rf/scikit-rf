@@ -4007,5 +4007,24 @@ class NetworkTestCase(unittest.TestCase):
 
 
 
+    def test_deembed_port_impedances(self):
+        """ De-embedding also removes the outer port impedances of the fixtures. """
+        freq = rf.Frequency(1, 2, 3, 'GHz')
+        rng = np.random.default_rng(0)
+        def network(z0, s_def):
+            s = 0.3 * (rng.normal(size=(3, 2, 2)) + 1j * rng.normal(size=(3, 2, 2)))
+            return rf.Network(frequency=freq, s=s, z0=z0, s_def=s_def)
+
+        for z_in, z_out in [(60, 80), (60 - 10j, 80 + 5j)]:
+            for s_def in rf.network.S_DEFINITIONS:
+                left = network([25, z_in], s_def)
+                dut = network([z_in, z_out], s_def)
+                right = network([z_out, 100], s_def)
+                for result in ((left ** dut) // left, (left ** dut ** right) // (left, right)):
+                    np.testing.assert_allclose(result.z0, dut.z0)
+                    np.testing.assert_allclose(result.s, dut.s)
+                    self.assertEqual(result.s_def, dut.s_def)
+
+
 suite = unittest.TestLoader().loadTestsFromTestCase(NetworkTestCase)
 unittest.TextTestRunner(verbosity=2).run(suite)
