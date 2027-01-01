@@ -179,11 +179,22 @@ def _network_to_xarray(ntwk: Network) -> xr.Dataset:
     )
 
 
+def _network_arrays(ds: xr.Dataset, prefix: str = '', leading: tuple[str, ...] = ()):
+    # xarray dimensions can be transposed without changing the labelled data.
+    # In particular, interchanging m and n is invisible to a shape check.
+    ports = (prefix + 'm', prefix + 'n')
+    s = ds[prefix + 's'].transpose(*leading, 'f_hz', *ports).values
+    z0 = ds[prefix + 'z0'].transpose(*leading, 'f_hz', prefix + 'port').values
+    if prefix + 'noise' not in ds:
+        return s, z0, None, None
+    dim = prefix + 'noise_f_hz'
+    noise = ds[prefix + 'noise'].transpose(*leading, dim, *ports).values
+    return s, z0, _frequency(ds, dim), noise
+
+
 def _network_from_xarray(ds: xr.Dataset) -> Network:
-    noise = {}
-    if 'noise' in ds:
-        noise = {'noise_freq': _frequency(ds, 'noise_f_hz'), 'noise': ds['noise'].values}
-    return _network(_frequency(ds), ds['s'].values, ds['z0'].values, ds.attrs, ds.attrs['params'], **noise)
+    s, z0, noise_freq, noise = _network_arrays(ds)
+    return _network(_frequency(ds), s, z0, ds.attrs, ds.attrs['params'], noise_freq, noise)
 
 
 def _networkset_to_xarray(ns: NetworkSet) -> xr.Dataset:
@@ -233,15 +244,14 @@ def _python_scalar(value):
 
 def _networkset_from_xarray(ds: xr.Dataset) -> NetworkSet:
     frequency = _frequency(ds)
-    noise_freq = _frequency(ds, 'noise_f_hz') if 'noise' in ds else None
-    params = ds.attrs['params']
+    s, z0, noise_freq, noise = _network_arrays(ds, leading=('network',))
+    params = {k: ds.coords[k].values for k in ds.attrs['params']}
     ntwks = []
     for i, attrs in enumerate(ds.coords['network_attrs'].values):
         attrs = json.loads(str(attrs))
         # numpy scalars become Python ones; variable-length strings already are str
-        p = {k: _python_scalar(ds.coords[k].values[i]) for k in params} if params else None
-        noise = {'noise_freq': noise_freq, 'noise': ds['noise'].values[i]} if noise_freq else {}
-        ntwks.append(_network(frequency, ds['s'].values[i], ds['z0'].values[i], attrs, p, **noise))
+        p = {k: _python_scalar(values[i]) for k, values in params.items()} if params else None
+        ntwks.append(_network(frequency, s[i], z0[i], attrs, p, noise_freq, noise[i] if noise is not None else None))
     return NetworkSet(ntwks, name=ds.attrs['name'])
 
 
@@ -275,13 +285,10 @@ def _circuit_from_xarray(ds: xr.Dataset) -> Circuit:
 
     ntwks = []
     for i, attrs in enumerate(ds.attrs['networks']):
-        noise = {}
-        if f'ntwk{i}_noise' in ds:
-            noise = {'noise_freq': _frequency(ds, f'ntwk{i}_noise_f_hz'), 'noise': ds[f'ntwk{i}_noise'].values}
+        s, z0, noise_freq, noise = _network_arrays(ds, prefix=f'ntwk{i}_')
         frequency = _frequency(ds)
         frequency.unit = attrs['f_unit']
-        ntwks.append(_network(frequency, ds[f'ntwk{i}_s'].values, ds[f'ntwk{i}_z0'].values, attrs, attrs['params'],
-                              **noise))
+        ntwks.append(_network(frequency, s, z0, attrs, attrs['params'], noise_freq, noise))
     connections = [[(ntwks[i], port) for i, port in cnx] for cnx in ds.attrs['connections']]
     return Circuit(connections, name=ds.attrs['name'], temperature=ds.attrs['temperature'])
 
