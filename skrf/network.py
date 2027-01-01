@@ -4032,8 +4032,8 @@ class Network:
             The type of window to create. See :func:`scipy.signal.get_window`
             for details.
         normalize : bool
-            Normalize the window to preserve power. ie
-            sum(ntwk.s,axis=0) == sum(ntwk.windowed().s,axis=0)
+            Normalize each S-parameter to preserve the sum of its magnitudes
+            over frequency. A trace that is zero after windowing stays zero.
         center_to_dc : bool or None
             If True only the positive half of the window is applied to the signal.
             This should be used if frequency vector begins from DC or from "close enough" to DC.
@@ -4071,9 +4071,10 @@ class Network:
                                                       self.nports))
         windowed = self * window
         if normalize:
-            # normalize the s-parameters to account for power lost in windowing
-            windowed.s = windowed.s * np.sum(self.s_mag, axis=0) / \
-                         np.sum(windowed.s_mag, axis=0)
+            # Leave an all-zero trace untouched when there is nothing to rescale.
+            total = np.sum(windowed.s_mag, axis=0)
+            np.divide(windowed.s * np.sum(self.s_mag, axis=0), total,
+                      out=windowed.s, where=total != 0)
 
         return windowed
 

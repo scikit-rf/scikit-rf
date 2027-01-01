@@ -201,6 +201,22 @@ class NetworkTestCase(unittest.TestCase):
         gated = self.ntwk1.s11.time_gate(0,.2, t_unit='ns')
         self.assertTrue(len(gated)== len(ntwk))
 
+    def test_windowed_matched_thru(self):
+        s = np.zeros((4, 2, 2), dtype=complex)
+        s[:, 0, 1] = s[:, 1, 0] = 1
+        ntwk = rf.Network(f=[1, 2, 3, 4], f_unit='GHz', s=s)
+
+        # The periodic Hann window sums to 2. Normalization doubles the
+        # transmission terms and leaves both reflection terms at zero.
+        expected = np.zeros_like(s)
+        expected[:, 0, 1] = expected[:, 1, 0] = [0, 1, 2, 1]
+        np.testing.assert_allclose(ntwk.windowed('hann').s, expected)
+
+    def test_windowed_zero_after_windowing(self):
+        # The Hann window removes the only nonzero sample.
+        ntwk = rf.Network(f=[1, 2, 3, 4], f_unit='GHz', s=[1, 0, 0, 0])
+        np.testing.assert_array_equal(ntwk.windowed('hann').s, np.zeros_like(ntwk.s))
+
     def test_time_gate_custom_window(self):
         for window in ["hamming", ('kaiser', 6)]:
             gated1 = self.ntwk1.s11.time_gate(0,.2, t_unit='ns', window=window, fft_window=window)
