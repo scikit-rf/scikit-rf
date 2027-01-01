@@ -418,8 +418,8 @@ class MLine(Media):
             # compute strip thickness effect
             dw1 = 0
             if t is not None and t > 0:
-                dw1 = t / pi * log(4. * exp(1.) / sqrt((t / h)**2) + \
-                                   (1. / pi / (w / t + 1.1))**2)
+                dw1 = t / pi * log(4. * exp(1.) / sqrt((t / h)**2 + \
+                                    (1. / pi / (w / t + 1.1))**2))
             dwr = (1. + 1. / ep_r) / 2. * dw1
             wr = w + dwr
             w_eff = wr
