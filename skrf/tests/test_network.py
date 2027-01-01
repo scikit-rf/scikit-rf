@@ -2391,6 +2391,23 @@ class NetworkTestCase(unittest.TestCase):
             self.assertTrue(np.isfinite(ntwk.s).all())
             np.testing.assert_allclose(ntwk.a, thru, atol=1e-12)
 
+    def test_s2s_mixed_port_impedances(self):
+        # Use the same physical network as an independent reference for each definition.
+        z = np.array([[[60, 5j], [12, 35]], [[55, 8], [-3j, 70]]])
+        z0 = np.array([[50, 30+10j], [40-15j, 75+5j]])
+        for old, new in itertools.permutations(S_DEFINITIONS, 2):
+            s = z2s(z, z0, s_def=old)
+            s.flags.writeable = False
+            expected = z2s(z, z0, s_def=new)
+            np.testing.assert_allclose(s2s(s, z0, new, old), expected, rtol=1e-13, atol=1e-14)
+
+    def test_s2s_matched_ports(self):
+        # Pseudo and traveling waves differ only in normalization.
+        s = np.array([[[0., 1.], [1., 0.]]])
+        for old, new in [('pseudo', 'traveling'), ('traveling', 'pseudo')]:
+            converted = s2s(s, [50+10j, 75-10j], new, old)
+            np.testing.assert_array_equal(converted.diagonal(axis1=1, axis2=2), [[0, 0]])
+
     def test_real_s_def_conversion_with_complex_z0(self):
         """Real-valued through data must retain complex wave coefficients."""
         s = np.array([[[0., 1.], [1., 0.]]])
